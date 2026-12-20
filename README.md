@@ -29,7 +29,7 @@ I componenti opzionali (umidificatore, sonda della qualità dell'aria, portata c
 - Home Assistant 2026.12.0 o successivo.
 - Collegamento RS485 alla porta BMS dell'unità: adattatore USB/seriale sull'host di Home Assistant oppure convertitore Ethernet/RS485 (Modbus TCP o RTU su TCP).
 - L'unità comunica solo a **9600 8N1**. L'indirizzo è l'impostazione dell'encoder «NET ADDRESS» **+ 1** (di fabbrica encoder 0, indirizzo 1); dopo averlo cambiato l'unità va spenta e riaccesa.
-- **Solo per i comandi:** nel menu Assistenza → password → parametri di funzionamento, impostare `05 EnOnOff = 2` e `06 EnMode = 2`.
+- **Solo per i comandi:** nel menu Assistenza → password → parametri di funzionamento, impostare `05 EnOnOff = 2` e `06 EnMode = 2`. Con `EnOnOff = 2` l'unità è controllata da remoto: il pannellino **non può più spegnerla** (mostra che l'unità è comandata da remoto), quindi accensione e spegnimento passano solo da Home Assistant.
 
 ## Installazione
 
@@ -201,6 +201,23 @@ automation:
           hvac_mode: "off"
 ```
 
+Spegnimento locale da un pulsante (con `EnOnOff = 2` il pannellino non può spegnere l'unità). Il pulsante è un qualsiasi ingresso visto da Home Assistant, ad esempio un ingresso digitale di un modulo Waveshare:
+
+```yaml
+automation:
+  - alias: "Roof-top off dal pulsante"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.pulsante_roof_top
+        to: "on"
+    actions:
+      - action: climate.set_hvac_mode
+        target:
+          entity_id: climate.clivet_ckn_xhe2i
+        data:
+          hvac_mode: "off"
+```
+
 ## Mirror MQTT per un Home Assistant remoto (opzionale)
 
 Da Opzioni → «Mirror MQTT» l'integrazione pubblica le proprie entità su un broker MQTT con TLS e accetta i comandi dal broker. Il funzionamento e i campi sono gli stessi delle altre integrazioni ([dettagli nel README del temperature collector](https://github.com/GiuseppeP96/ha-temperature-collector#mirror-mqtt-per-un-home-assistant-remoto-opzionale)). Per questa integrazione:
@@ -212,6 +229,8 @@ Da Opzioni → «Mirror MQTT» l'integrazione pubblica le proprie entità su un 
 
 - **Scale e significato delle sonde da confermare** sul campo: vedi sopra.
 - **Standby** non ha un modo corrispondente in Home Assistant: viene mostrato come «off» (attributo `mode_setting: standby`) e non si può impostare da Home Assistant.
+- Con i comandi BMS abilitati (`EnOnOff = 2`) il pannellino non può spegnere l'unità: per uno spegnimento locale usa un pulsante collegato a Home Assistant (vedi gli esempi di automazione).
+- La velocità della ventola non è comandabile via BMS: la percentuale di mandata (`FanSpeedOutMand`) si imposta dal pannellino e da Modbus si legge soltanto (registro 211). Il setpoint di portata (registro 3) funziona solo con l'opzione portata costante; senza, l'unità rifiuta la scrittura.
 - Programmi orari, password e parametri di assistenza dell'unità non sono accessibili via BMS.
 - La linea RS485 ammette un solo master: non collegare in parallelo il BMS e un altro supervisore sulla stessa porta.
 - L'unità non è rilevabile automaticamente: indirizzo e connessione vanno inseriti a mano.
@@ -223,6 +242,7 @@ Da Opzioni → «Mirror MQTT» l'integrazione pubblica le proprie entità su un 
 | «Impossibile comunicare» | Porta seriale o convertitore a 9600 8N1, indirizzo = encoder + 1, fili A/B, alimentazione. Dopo aver cambiato l'encoder l'unità va spenta e riaccesa. |
 | «Rifiuta la lettura» / «rifiuta tutti i registri» | L'unità risponde ma rifiuta ogni registro: verifica che il cavo sia sulla porta BMS e l'indirizzo. Il codice di eccezione Modbus è nel log (`custom_components.clivet_ckn_xhe2i`). |
 | «L'unità ha rifiutato la scrittura» | `EnOnOff = 2` ed `EnMode = 2` non impostati, oppure valore fuori dai limiti dell'unità. |
+| Scritture o letture che falliscono spesso con «No response received» dietro un convertitore Ethernet/RS485 | Il convertitore aspetta la risposta dell'unità troppo poco: porta il suo timeout di istruzione (ad esempio «Instruction Time out») ad almeno 1000 ms, restando sotto i 3 s dell'integrazione. |
 | «I comandi sono disabilitati» | Abilita i comandi con Riconfigura. |
 | Un sensore atteso non compare | Il componente non è presente o la sonda riporta un valore fuori intervallo: controlla il registro nella diagnostica. |
 | Valori 10 volte troppo grandi | Scala da correggere: vedi [Verifica sul campo](#verifica-sul-campo). |
