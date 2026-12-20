@@ -1,0 +1,300 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Clivet CKN-XHE2i",
+        "description": "The unit is read once before saving: nothing is written.",
+        "data": {
+          "name": "Name",
+          "slave": "Modbus address",
+          "transport": "Connection type",
+          "write_enabled": "Enable commands"
+        },
+        "data_description": {
+          "name": "Name shown in Home Assistant for this unit.",
+          "slave": "Setting of the \"NET ADDRESS\" encoder + 1 (factory default 1).",
+          "transport": "serial = direct RS485; tcp = Modbus TCP; rtu_tcp = RTU over TCP through a serial converter.",
+          "write_enabled": "Mode, setpoints and functions from Home Assistant. The unit needs EnOnOff = 2 and EnMode = 2 (assistance menu). Leave off for read-only."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure the unit",
+        "data": {
+          "name": "Name",
+          "slave": "Modbus address",
+          "transport": "Connection type",
+          "write_enabled": "Enable commands"
+        },
+        "data_description": {
+          "name": "Name shown in Home Assistant for this unit.",
+          "slave": "Setting of the \"NET ADDRESS\" encoder + 1 (factory default 1).",
+          "transport": "serial = direct RS485; tcp = Modbus TCP; rtu_tcp = RTU over TCP through a serial converter.",
+          "write_enabled": "Mode, setpoints and functions from Home Assistant. The unit needs EnOnOff = 2 and EnMode = 2 (assistance menu). Leave off for read-only."
+        }
+      },
+      "connection": {
+        "title": "Connection",
+        "data": {
+          "serial_port": "Serial port",
+          "baudrate": "Baud rate",
+          "host": "Host",
+          "port": "TCP port"
+        },
+        "data_description": {
+          "serial_port": "Serial device path, for example /dev/ttyUSB0.",
+          "baudrate": "The unit only communicates at 9600 8N1.",
+          "host": "IP address or host name of the converter.",
+          "port": "TCP port of the converter (usually 502 or the port of the serial server)."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This unit is already configured.",
+      "reconfigure_successful": "The unit was reconfigured."
+    },
+    "error": {
+      "cannot_connect": "The unit does not answer: check address, port and wiring.",
+      "wrong_device": "The device refused the read: check the address and that it is a CKN-XHE2i."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "menu_options": {
+          "polling": "Polling",
+          "mqtt": "MQTT mirror for a remote Home Assistant"
+        }
+      },
+      "polling": {
+        "title": "Polling",
+        "data": {
+          "interval": "Update interval (seconds)"
+        },
+        "data_description": {
+          "interval": "Seconds between two readings (5-3600). Each reading is two requests."
+        }
+      },
+      "mqtt": {
+        "title": "MQTT mirror",
+        "description": "Publishes the entities of this entry with MQTT discovery and accepts their commands, using its own TLS connection. The local MQTT integration is not used and creates no entities.",
+        "data": {
+          "mqtt_enabled": "Enable the MQTT mirror",
+          "mqtt_host": "Broker host",
+          "mqtt_port": "Broker port",
+          "mqtt_ca": "CA certificate file",
+          "mqtt_cert": "Client certificate file",
+          "mqtt_key": "Client private key file",
+          "mqtt_verify_server": "Verify the broker certificate",
+          "mqtt_username": "Username (optional)",
+          "mqtt_password": "Password (optional)",
+          "mqtt_prefix": "Topic prefix",
+          "mqtt_discovery_prefix": "Discovery prefix",
+          "mqtt_diagnostics": "Replicate diagnostic entities"
+        },
+        "data_description": {
+          "mqtt_ca": "Path on the Home Assistant host, for example /config/certs/ca.crt. Leave empty to use the system certificates.",
+          "mqtt_cert": "Path of the client certificate used to log in.",
+          "mqtt_key": "Path of the private key of the client certificate.",
+          "mqtt_prefix": "Base of the state and command topics.",
+          "mqtt_discovery_prefix": "Discovery prefix of the remote Home Assistant (default homeassistant).",
+          "mqtt_verify_server": "Recommended. Turn it off only if the broker certificate is not signed by the CA or not issued for the host name (like reject_unauthorized: false in Zigbee2MQTT). The connection stays encrypted, but a server impersonating the broker would not be detected.",
+          "mqtt_diagnostics": "Off: entities of the diagnostic category (alarms, codes, power factors…) stay local, and those already published are removed from the broker."
+        }
+      }
+    },
+    "error": {
+      "mqtt_host_required": "Enter the broker host.",
+      "mqtt_file_not_found": "A certificate file was not found on this host.",
+      "mqtt_cert_and_key": "Client certificate and key must be set together.",
+      "mqtt_tls_error": "The certificate files could not be loaded.",
+      "mqtt_refused": "The broker refused the login.",
+      "mqtt_cannot_connect": "The broker is not reachable: check host, port and certificates."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "t1": {
+        "name": "Temperature T1"
+      },
+      "tc": {
+        "name": "Temperature Tc"
+      },
+      "t2": {
+        "name": "Temperature T2"
+      },
+      "t3": {
+        "name": "Temperature T3"
+      },
+      "t4": {
+        "name": "Temperature T4"
+      },
+      "tp1": {
+        "name": "Temperature TP1"
+      },
+      "tp2": {
+        "name": "Temperature TP2"
+      },
+      "tf1": {
+        "name": "Temperature TF1"
+      },
+      "tf2": {
+        "name": "Temperature TF2"
+      },
+      "t2b": {
+        "name": "Temperature T2B"
+      },
+      "tw": {
+        "name": "Temperature Tw"
+      },
+      "operation_mode": {
+        "name": "Operating mode",
+        "state": {
+          "off": "Off",
+          "standby": "Standby",
+          "cooling": "Cooling",
+          "heating": "Heating"
+        }
+      },
+      "fault_code": {
+        "name": "Fault code"
+      },
+      "humidity_return": {
+        "name": "Return humidity"
+      },
+      "humidity_outdoor": {
+        "name": "Outdoor humidity"
+      },
+      "co2": {
+        "name": "CO2"
+      },
+      "pressure_in": {
+        "name": "Pressure Pfin"
+      },
+      "pressure_out": {
+        "name": "Pressure Pfout"
+      },
+      "airflow": {
+        "name": "Airflow"
+      },
+      "airflow_target": {
+        "name": "Requested airflow"
+      },
+      "compressor_a_current": {
+        "name": "Compressor A current"
+      },
+      "compressor_b_current": {
+        "name": "Compressor B current"
+      },
+      "compressor_a_frequency": {
+        "name": "Compressor A frequency"
+      },
+      "compressor_b_frequency": {
+        "name": "Compressor B frequency"
+      },
+      "exv_steps": {
+        "name": "EXV steps"
+      },
+      "outdoor_fan_speed": {
+        "name": "Outdoor fan speed"
+      },
+      "supply_fan_output": {
+        "name": "Supply fan output"
+      },
+      "exhaust_fan_output": {
+        "name": "Exhaust fan output"
+      },
+      "damper_output": {
+        "name": "Damper output"
+      },
+      "auxiliary_heating_output": {
+        "name": "Auxiliary heating output"
+      },
+      "humidifier_output": {
+        "name": "Humidifier output"
+      }
+    },
+    "binary_sensor": {
+      "running": {
+        "name": "Unit running"
+      },
+      "fault": {
+        "name": "Fault"
+      },
+      "defrost": {
+        "name": "Defrost"
+      },
+      "eco": {
+        "name": "ECO active"
+      },
+      "compressor_1": {
+        "name": "Compressor 1"
+      },
+      "compressor_2": {
+        "name": "Compressor 2"
+      },
+      "indoor_fan": {
+        "name": "Indoor fan"
+      },
+      "electric_heater": {
+        "name": "Electric heater"
+      },
+      "gas_or_water_coil": {
+        "name": "Gas burner or water coil"
+      },
+      "humidifier": {
+        "name": "Humidifier"
+      }
+    },
+    "switch": {
+      "eco_mode": {
+        "name": "ECO mode"
+      },
+      "auto_temperature": {
+        "name": "Auto temperature"
+      }
+    },
+    "number": {
+      "humidity_setpoint": {
+        "name": "Humidity setpoint"
+      },
+      "airflow_setpoint": {
+        "name": "Airflow setpoint"
+      },
+      "air_quality_setpoint": {
+        "name": "Air quality setpoint"
+      }
+    }
+  },
+  "exceptions": {
+    "read_failed": {
+      "message": "Reading the unit failed: {error}"
+    },
+    "writes_disabled": {
+      "message": "Commands are disabled: enable them with Reconfigure."
+    },
+    "write_refused": {
+      "message": "The unit refused the write to register {register} ({error}). Check EnOnOff = 2 and EnMode = 2 in the assistance menu, and the value sent."
+    },
+    "write_failed": {
+      "message": "Writing register {register} failed: {error}"
+    },
+    "not_confirmed": {
+      "message": "The unit did not confirm the new value of register {register}."
+    }
+  },
+  "issues": {
+    "not_responding": {
+      "title": "{name} does not respond",
+      "description": "The unit at Modbus address {slave} has not answered for several consecutive readings. Check power, RS485 wiring (A/B), address (encoder + 1) and converter. The issue disappears by itself at the next successful reading."
+    },
+    "read_refused": {
+      "title": "{name} refuses the reading",
+      "description": "The device at Modbus address {slave} answers but refuses the CKN-XHE2i registers. Another device may use the same address: check it with Reconfigure."
+    },
+    "unit_fault": {
+      "title": "{name}: fault {code}",
+      "description": "The unit reports fault {code} ({description}). See the alarm table of the manual. The issue disappears by itself when the fault clears."
+    }
+  }
+}

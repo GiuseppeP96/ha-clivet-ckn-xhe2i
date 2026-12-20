@@ -1,0 +1,300 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Clivet CKN-XHE2i",
+        "description": "Prima di salvare l'unità viene letta una volta: non viene scritto nulla.",
+        "data": {
+          "name": "Nome",
+          "slave": "Indirizzo Modbus",
+          "transport": "Tipo di connessione",
+          "write_enabled": "Abilita i comandi"
+        },
+        "data_description": {
+          "name": "Nome mostrato in Home Assistant per questa unità.",
+          "slave": "Impostazione dell'encoder «NET ADDRESS» + 1 (di fabbrica 1).",
+          "transport": "serial = RS485 diretto; tcp = Modbus TCP; rtu_tcp = RTU su TCP tramite convertitore seriale.",
+          "write_enabled": "Modo, setpoint e funzioni da Home Assistant. Sull'unità servono EnOnOff = 2 ed EnMode = 2 (menu Assistenza). Lasciare disattivato per la sola lettura."
+        }
+      },
+      "reconfigure": {
+        "title": "Riconfigura l'unità",
+        "data": {
+          "name": "Nome",
+          "slave": "Indirizzo Modbus",
+          "transport": "Tipo di connessione",
+          "write_enabled": "Abilita i comandi"
+        },
+        "data_description": {
+          "name": "Nome mostrato in Home Assistant per questa unità.",
+          "slave": "Impostazione dell'encoder «NET ADDRESS» + 1 (di fabbrica 1).",
+          "transport": "serial = RS485 diretto; tcp = Modbus TCP; rtu_tcp = RTU su TCP tramite convertitore seriale.",
+          "write_enabled": "Modo, setpoint e funzioni da Home Assistant. Sull'unità servono EnOnOff = 2 ed EnMode = 2 (menu Assistenza). Lasciare disattivato per la sola lettura."
+        }
+      },
+      "connection": {
+        "title": "Connessione",
+        "data": {
+          "serial_port": "Porta seriale",
+          "baudrate": "Velocità seriale",
+          "host": "Host",
+          "port": "Porta TCP"
+        },
+        "data_description": {
+          "serial_port": "Percorso del dispositivo seriale, ad esempio /dev/ttyUSB0.",
+          "baudrate": "L'unità comunica solo a 9600 8N1.",
+          "host": "Indirizzo IP o nome host del convertitore.",
+          "port": "Porta TCP del convertitore (di solito 502 o la porta del server seriale)."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Questa unità è già configurata.",
+      "reconfigure_successful": "L'unità è stata riconfigurata."
+    },
+    "error": {
+      "cannot_connect": "L'unità non risponde: verifica indirizzo, porta e cablaggio.",
+      "wrong_device": "Il dispositivo ha rifiutato la lettura: verifica indirizzo e che sia una CKN-XHE2i."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni",
+        "menu_options": {
+          "polling": "Polling",
+          "mqtt": "Mirror MQTT per un Home Assistant remoto"
+        }
+      },
+      "polling": {
+        "title": "Polling",
+        "data": {
+          "interval": "Intervallo di aggiornamento (secondi)"
+        },
+        "data_description": {
+          "interval": "Secondi tra due letture (5-3600). Ogni lettura sono due richieste."
+        }
+      },
+      "mqtt": {
+        "title": "Mirror MQTT",
+        "description": "Pubblica le entità di questa voce con la discovery MQTT e accetta i relativi comandi, con una connessione TLS propria. L'integrazione MQTT locale non viene usata e non crea entità.",
+        "data": {
+          "mqtt_enabled": "Abilita il mirror MQTT",
+          "mqtt_host": "Host del broker",
+          "mqtt_port": "Porta del broker",
+          "mqtt_ca": "File del certificato CA",
+          "mqtt_cert": "File del certificato client",
+          "mqtt_key": "File della chiave privata client",
+          "mqtt_verify_server": "Verifica il certificato del broker",
+          "mqtt_username": "Utente (facoltativo)",
+          "mqtt_password": "Password (facoltativa)",
+          "mqtt_prefix": "Prefisso dei topic",
+          "mqtt_discovery_prefix": "Prefisso di discovery",
+          "mqtt_diagnostics": "Replica le entità di diagnostica"
+        },
+        "data_description": {
+          "mqtt_ca": "Percorso sull'host di Home Assistant, ad esempio /config/certs/ca.crt. Se vuoto usa i certificati di sistema.",
+          "mqtt_cert": "Percorso del certificato client usato per l'accesso.",
+          "mqtt_key": "Percorso della chiave privata del certificato client.",
+          "mqtt_prefix": "Base dei topic di stato e di comando.",
+          "mqtt_discovery_prefix": "Prefisso di discovery dell'Home Assistant remoto (predefinito homeassistant).",
+          "mqtt_verify_server": "Consigliato. Disattivalo solo se il certificato del broker non è firmato dalla CA o non è emesso per il nome host (come reject_unauthorized: false in Zigbee2MQTT). La connessione resta cifrata, ma un server che si spaccia per il broker non verrebbe riconosciuto.",
+          "mqtt_diagnostics": "Disattivato: le entità della categoria diagnostica (allarmi, codici, fattori di potenza…) restano locali, e quelle già pubblicate vengono rimosse dal broker."
+        }
+      }
+    },
+    "error": {
+      "mqtt_host_required": "Inserisci l'host del broker.",
+      "mqtt_file_not_found": "Un file di certificato non è stato trovato su questo host.",
+      "mqtt_cert_and_key": "Certificato e chiave client vanno indicati insieme.",
+      "mqtt_tls_error": "Impossibile caricare i file dei certificati.",
+      "mqtt_refused": "Il broker ha rifiutato l'accesso.",
+      "mqtt_cannot_connect": "Il broker non è raggiungibile: verifica host, porta e certificati."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "t1": {
+        "name": "Temperatura T1"
+      },
+      "tc": {
+        "name": "Temperatura Tc"
+      },
+      "t2": {
+        "name": "Temperatura T2"
+      },
+      "t3": {
+        "name": "Temperatura T3"
+      },
+      "t4": {
+        "name": "Temperatura T4"
+      },
+      "tp1": {
+        "name": "Temperatura TP1"
+      },
+      "tp2": {
+        "name": "Temperatura TP2"
+      },
+      "tf1": {
+        "name": "Temperatura TF1"
+      },
+      "tf2": {
+        "name": "Temperatura TF2"
+      },
+      "t2b": {
+        "name": "Temperatura T2B"
+      },
+      "tw": {
+        "name": "Temperatura Tw"
+      },
+      "operation_mode": {
+        "name": "Modo di funzionamento",
+        "state": {
+          "off": "Off",
+          "standby": "Standby",
+          "cooling": "Raffrescamento",
+          "heating": "Riscaldamento"
+        }
+      },
+      "fault_code": {
+        "name": "Codice di allarme"
+      },
+      "humidity_return": {
+        "name": "Umidità di ripresa"
+      },
+      "humidity_outdoor": {
+        "name": "Umidità esterna"
+      },
+      "co2": {
+        "name": "CO2"
+      },
+      "pressure_in": {
+        "name": "Pressione Pfin"
+      },
+      "pressure_out": {
+        "name": "Pressione Pfout"
+      },
+      "airflow": {
+        "name": "Portata d'aria"
+      },
+      "airflow_target": {
+        "name": "Portata d'aria richiesta"
+      },
+      "compressor_a_current": {
+        "name": "Corrente compressore A"
+      },
+      "compressor_b_current": {
+        "name": "Corrente compressore B"
+      },
+      "compressor_a_frequency": {
+        "name": "Frequenza compressore A"
+      },
+      "compressor_b_frequency": {
+        "name": "Frequenza compressore B"
+      },
+      "exv_steps": {
+        "name": "Passi valvola EXV"
+      },
+      "outdoor_fan_speed": {
+        "name": "Velocità ventilatore esterno"
+      },
+      "supply_fan_output": {
+        "name": "Uscita ventilatore di mandata"
+      },
+      "exhaust_fan_output": {
+        "name": "Uscita ventilatore di espulsione"
+      },
+      "damper_output": {
+        "name": "Uscita serranda"
+      },
+      "auxiliary_heating_output": {
+        "name": "Uscita riscaldamento ausiliario"
+      },
+      "humidifier_output": {
+        "name": "Uscita umidificatore"
+      }
+    },
+    "binary_sensor": {
+      "running": {
+        "name": "Unità in funzione"
+      },
+      "fault": {
+        "name": "Allarme"
+      },
+      "defrost": {
+        "name": "Sbrinamento"
+      },
+      "eco": {
+        "name": "ECO attivo"
+      },
+      "compressor_1": {
+        "name": "Compressore 1"
+      },
+      "compressor_2": {
+        "name": "Compressore 2"
+      },
+      "indoor_fan": {
+        "name": "Ventilatore interno"
+      },
+      "electric_heater": {
+        "name": "Resistenza elettrica"
+      },
+      "gas_or_water_coil": {
+        "name": "Bruciatore a gas o batteria ad acqua"
+      },
+      "humidifier": {
+        "name": "Umidificatore"
+      }
+    },
+    "switch": {
+      "eco_mode": {
+        "name": "Modalità ECO"
+      },
+      "auto_temperature": {
+        "name": "Temperatura automatica"
+      }
+    },
+    "number": {
+      "humidity_setpoint": {
+        "name": "Setpoint umidità"
+      },
+      "airflow_setpoint": {
+        "name": "Setpoint portata d'aria"
+      },
+      "air_quality_setpoint": {
+        "name": "Setpoint qualità dell'aria"
+      }
+    }
+  },
+  "exceptions": {
+    "read_failed": {
+      "message": "Lettura dell'unità non riuscita: {error}"
+    },
+    "writes_disabled": {
+      "message": "I comandi sono disabilitati: attivali con Riconfigura."
+    },
+    "write_refused": {
+      "message": "L'unità ha rifiutato la scrittura del registro {register} ({error}). Verifica EnOnOff = 2 ed EnMode = 2 nel menu Assistenza e il valore inviato."
+    },
+    "write_failed": {
+      "message": "Scrittura del registro {register} non riuscita: {error}"
+    },
+    "not_confirmed": {
+      "message": "L'unità non ha confermato il nuovo valore del registro {register}."
+    }
+  },
+  "issues": {
+    "not_responding": {
+      "title": "{name} non risponde",
+      "description": "L'unità all'indirizzo Modbus {slave} non risponde da diverse letture consecutive. Controlla alimentazione, cablaggio RS485 (A/B), indirizzo (encoder + 1) e convertitore. La segnalazione sparisce da sola alla prima lettura riuscita."
+    },
+    "read_refused": {
+      "title": "{name} rifiuta la lettura",
+      "description": "Il dispositivo all'indirizzo Modbus {slave} risponde ma rifiuta i registri della CKN-XHE2i. Un altro dispositivo potrebbe usare lo stesso indirizzo: verifica con Riconfigura."
+    },
+    "unit_fault": {
+      "title": "{name}: allarme {code}",
+      "description": "L'unità segnala l'allarme {code} ({description}). Consulta la tabella degli allarmi del manuale. La segnalazione sparisce da sola quando l'allarme rientra."
+    }
+  }
+}

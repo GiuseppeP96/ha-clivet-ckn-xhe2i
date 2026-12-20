@@ -1,0 +1,296 @@
+"""Setup, sensors, optional components, fault code, climate, commands, diagnostics, bus."""
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant_custom_component.components.diagnostics import (
+    get_diagnostics_for_config_entry,
+)
+
+from custom_components.clivet_ckn_xhe2i.bus import BusError, BusResponseError, ModbusBus
+from custom_components.clivet_ckn_xhe2i.const import DOMAIN
+from custom_components.clivet_ckn_xhe2i.modbus_line import REGISTRY_KEY
+from custom_components.clivet_ckn_xhe2i.protocol import Value, fault_code, mode_name
+
+from .conftest import FakeModbus, make_entry
+
+CLIMATE = "climate.clivet"
+
+
+async def _call(hass: HomeAssistant, domain: str, service: str, entity_id: str, **data: object) -> None:
+    await hass.services.async_call(domain, service, {"entity_id": entity_id, **data}, blocking=True)
+
+
+def test_protocol() -> None:
+    assert fault_code(0) is None
+    assert fault_code(0x01) == "A0"
+    assert fault_code(0x3F) == "E2"
+    assert fault_code(0x4F) == "EP"
+    assert fault_code(0x65) == "H0"
+    assert fault_code(0xB6) == "P1"
+    assert fault_code(0x1234) == "CB"  # only the low byte counts
+    assert fault_code(0xFF) == "UE"
+    assert mode_name(8) == "off" and mode_name(0) == "standby" and mode_name(7) is None and mode_name(None) is None
+    temperature = Value("t", 1, signed=True, minimum=-25, maximum=70)
+    assert temperature.read({1: 0xFFF6}) == -10
+    assert temperature.read({1: 0x8000}) is None
+    assert temperature.read({}) is None
+
+
+async def test_setup_and_sensors(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("sensor.clivet_temperature_t1").state == "26"
+    assert hass.states.get("sensor.clivet_temperature_t2b").state == "-25"
+    assert hass.states.get("sensor.clivet_operating_mode").state == "cooling"
+    assert hass.states.get("sensor.clivet_fault_code").state == "OK"
+    assert hass.states.get("sensor.clivet_compressor_a_current").state == "6"
+    # Absent probes and components report out-of-range values: no sensor.
+    for missing in ("temperature_tw", "temperature_tf1", "temperature_tc", "co2", "return_humidity",
+                    "pressure_pfin", "airflow", "compressor_b_current", "humidifier_output"):
+        assert hass.states.get(f"sensor.clivet_{missing}") is None, missing
+    registry = er.async_get(hass)
+    assert registry.async_get("sensor.clivet_exv_steps").entity_category is EntityCategory.DIAGNOSTIC
+    assert hass.states.get("binary_sensor.clivet_unit_running").state == "on"
+    assert hass.states.get("binary_sensor.clivet_eco_active").state == "on"
+    assert hass.states.get("binary_sensor.clivet_defrost").state == "off"
+    assert registry.async_get("binary_sensor.clivet_compressor_2").disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
+    assert device.model == "CKN-XHE2i 10.1" and device.manufacturer == "Clivet"
+    # Read-only: no command entities.
+    assert not hass.states.async_all("switch") and not hass.states.async_all("number")
+    assert [c for c in modbus.calls if c[0] == "read"][:2] == [("read", 0, 7), ("read", 200, 37)]
+
+
+async def test_optional_component_appears_and_goes(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    modbus.memory[232] = 640  # a CO2 probe starts answering
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.clivet_co2").state == "640"
+    modbus.memory[232] = 0xFFFF
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get("sensor.clivet_co2").state == "unavailable"
+
+
+async def test_climate_read_only(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    state = hass.states.get(CLIMATE)
+    assert state.state == "cool"
+    assert state.attributes["temperature"] == 24 and state.attributes["current_temperature"] == 26
+    assert state.attributes["hvac_action"] == "cooling" and state.attributes["mode_setting"] == "cooling"
+    assert "current_humidity" not in state.attributes or state.attributes["current_humidity"] is None
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "climate", "set_temperature", CLIMATE, temperature=22)
+    assert err.value.translation_key == "writes_disabled"
+    assert not [c for c in modbus.calls if c[0] == "write"]
+
+
+@pytest.mark.parametrize(
+    ("bits", "mode", "action"),
+    [
+        (0, 1, "off"),
+        (0b10_0001, 2, "defrosting"),
+        (0b1001, 2, "heating"),
+        (0b100_0001, 1, "fan"),
+        (0b1, 0, "idle"),
+    ],
+)
+async def test_hvac_action(hass: HomeAssistant, modbus: FakeModbus, bits: int, mode: int, action: str) -> None:
+    modbus.memory[204], modbus.memory[203] = bits, mode
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    assert hass.states.get(CLIMATE).attributes["hvac_action"] == action
+
+
+async def test_standby_and_unknown_mode(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    modbus.memory[0] = 0
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    state = hass.states.get(CLIMATE)
+    assert state.state == "off" and state.attributes["mode_setting"] == "standby"
+    modbus.memory[0], modbus.memory[204] = 5, 0xFFFF
+    modbus.memory[1] = 99
+    await entry.runtime_data.async_refresh()
+    state = hass.states.get(CLIMATE)
+    assert state.state == "unknown" and state.attributes["temperature"] is None
+
+
+async def test_commands(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    modbus.memory[230] = 48  # return humidity present
+    entry = make_entry(hass, write_enabled=True)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(CLIMATE).attributes["current_humidity"] == 48
+    await _call(hass, "climate", "set_hvac_mode", CLIMATE, hvac_mode="heat")
+    await _call(hass, "climate", "set_temperature", CLIMATE, temperature=21)
+    assert modbus.memory[0] == 2 and modbus.memory[1] == 21
+    assert hass.states.get(CLIMATE).state == "heat"
+    await _call(hass, "climate", "set_hvac_mode", CLIMATE, hvac_mode="off")
+    assert modbus.memory[0] == 8
+    with pytest.raises(ServiceValidationError):
+        await _call(hass, "climate", "set_temperature", CLIMATE, temperature=30)
+
+    await _call(hass, "switch", "turn_off", "switch.clivet_eco_mode")
+    await _call(hass, "switch", "turn_on", "switch.clivet_auto_temperature")
+    assert modbus.memory[5] == 0 and modbus.memory[4] == 1
+    assert hass.states.get("switch.clivet_eco_mode").state == "off"
+
+    registry = er.async_get(hass)
+    number = registry.async_get("number.clivet_humidity_setpoint")
+    assert number.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    registry.async_update_entity(number.entity_id, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("number.clivet_humidity_setpoint").state == "50"
+    await _call(hass, "number", "set_value", "number.clivet_humidity_setpoint", value=55)
+    assert modbus.memory[2] == 55
+
+
+async def test_command_errors(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    entry = make_entry(hass, write_enabled=True)
+    await hass.config_entries.async_setup(entry.entry_id)
+    modbus.refuse_writes = True
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "switch", "turn_on", "switch.clivet_auto_temperature")
+    assert err.value.translation_key == "write_refused"
+    modbus.refuse_writes = False
+    modbus.ignore_writes = True
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "switch", "turn_on", "switch.clivet_auto_temperature")
+    assert err.value.translation_key == "not_confirmed"
+    modbus.ignore_writes = False
+    modbus.mode = "raise"
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "switch", "turn_on", "switch.clivet_auto_temperature")
+    assert err.value.translation_key == "write_failed"
+    modbus.mode = "ok"
+    modbus.memory[4] = 7  # neither on nor off
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get("switch.clivet_auto_temperature").state == "unknown"
+
+
+async def test_fault_code_and_issue(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    issues = ir.async_get(hass)
+    modbus.memory[215], modbus.memory[204] = 0x3F, 0b10_0000_0001
+    await entry.runtime_data.async_refresh()
+    state = hass.states.get("sensor.clivet_fault_code")
+    assert state.state == "E2" and state.attributes["description"].startswith("Communication error")
+    assert hass.states.get("binary_sensor.clivet_fault").state == "on"
+    issue = issues.async_get_issue(DOMAIN, f"unit_fault_{entry.entry_id}")
+    assert issue is not None and issue.translation_placeholders["code"] == "E2"
+    modbus.memory[215] = 0xA0  # a code without a description in the manual
+    await entry.runtime_data.async_refresh()
+    assert issues.async_get_issue(DOMAIN, f"unit_fault_{entry.entry_id}").translation_placeholders["description"] == "-"
+    modbus.memory[215] = 0
+    await entry.runtime_data.async_refresh()
+    assert issues.async_get_issue(DOMAIN, f"unit_fault_{entry.entry_id}") is None
+
+
+async def test_setup_retry_and_link_issues(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    modbus.mode = "down"
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert not hass.data[REGISTRY_KEY]
+    modbus.mode = "ok"
+    await hass.config_entries.async_reload(entry.entry_id)
+    coordinator = entry.runtime_data
+    issues = ir.async_get(hass)
+    modbus.mode = "raise"
+    for _ in range(5):
+        await coordinator.async_refresh()
+    assert issues.async_get_issue(DOMAIN, f"not_responding_{entry.entry_id}") is not None
+    assert hass.states.get(CLIMATE).state == "unavailable"
+    modbus.mode = "refuse"
+    await coordinator.async_refresh()
+    assert issues.async_get_issue(DOMAIN, f"read_refused_{entry.entry_id}") is not None
+    modbus.mode = "ok"
+    await coordinator.async_refresh()
+    assert issues.async_get_issue(DOMAIN, f"read_refused_{entry.entry_id}") is None
+
+
+async def test_diagnostics_and_unload(hass: HomeAssistant, hass_client, modbus: FakeModbus) -> None:
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    diag = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    assert diag["entry"]["host"] == "**REDACTED**" and diag["size"] == "10.1"
+    assert diag["registers"]["226"] == {"raw": 0xFFE7, "signed": -25, "hex": "0xFFE7"}
+    assert len(diag["registers"]) == 7 + 37
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert not hass.data[REGISTRY_KEY] and modbus.closed
+    await hass.config_entries.async_remove(entry.entry_id)
+
+
+async def test_bus(modbus: FakeModbus) -> None:
+    bus = ModbusBus.standalone({"transport": "rtu_tcp", "host": "h", "port": 4196})
+    assert await bus.read_registers(1, 0, 2) == [1, 24]
+    for mode, error in (("raise", BusError), ("none", BusError), ("down", BusError),
+                        ("refuse", BusResponseError), ("short", BusResponseError)):
+        modbus.mode = mode
+        with pytest.raises(error):
+            await bus.read_registers(1, 0, 2)
+    bus.close()
+
+
+async def test_cancelled_request_discards_client(modbus: FakeModbus) -> None:
+    started = asyncio.Event()
+
+    async def hang(*args: object, **kwargs: object) -> None:
+        started.set()
+        await asyncio.Event().wait()
+
+    modbus.read_holding_registers = hang  # type: ignore[method-assign]
+    bus = ModbusBus.standalone({"transport": "tcp", "host": "h", "port": 502})
+    task = asyncio.create_task(bus.read_registers(1, 0, 2))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert bus.line.client is None
+
+
+async def test_line_is_shared_across_integrations(hass: HomeAssistant) -> None:
+    from unittest.mock import patch
+
+    from custom_components.clivet_ckn_xhe2i import bus as bus_module
+    from custom_components.clivet_ckn_xhe2i.modbus_line import ModbusLine, acquire_line, line_key, release_line
+
+    data = {"transport": "serial", "serial_port": "/dev/ttyUSB0"}
+    first = acquire_line(hass, "modbus_energy_meter", data, lambda: None)
+    second = acquire_line(hass, DOMAIN, data, lambda: None)
+    assert first is second and first.refs == 2
+    release_line(hass, "modbus_energy_meter", data)
+    release_line(hass, DOMAIN, data)
+    release_line(hass, DOMAIN, data)
+    assert not hass.data[REGISTRY_KEY]
+    assert line_key({"transport": "tcp", "host": "H", "port": 5}) == ("tcp", "h", 5)
+
+    class Broken:
+        def close(self) -> None:
+            raise OSError("boom")
+
+    line = ModbusLine(Broken())
+    assert line.get_client() is not None
+    line.discard()
+    ModbusLine(lambda: None).discard()
+    with patch.object(bus_module, "AsyncModbusSerialClient") as serial:
+        bus_module._make_client({"transport": "serial", "serial_port": "/dev/ttyUSB0", "baudrate": 9600})
+    assert serial.call_args.kwargs["parity"] == "N"
+    with patch.object(bus_module, "AsyncModbusTcpClient") as tcp:
+        bus_module._make_client({"transport": "rtu_tcp", "host": "h", "port": 1})
+    assert "framer" in tcp.call_args.kwargs

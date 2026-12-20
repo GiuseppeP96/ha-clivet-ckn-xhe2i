@@ -1,0 +1,84 @@
+{
+  "entity": {
+    "sensor": {
+      "fault_code": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "operation_mode": {
+        "default": "mdi:hvac"
+      },
+      "exv_steps": {
+        "default": "mdi:valve"
+      },
+      "outdoor_fan_speed": {
+        "default": "mdi:fan"
+      },
+      "supply_fan_output": {
+        "default": "mdi:fan"
+      },
+      "exhaust_fan_output": {
+        "default": "mdi:fan"
+      },
+      "damper_output": {
+        "default": "mdi:valve"
+      },
+      "auxiliary_heating_output": {
+        "default": "mdi:radiator"
+      },
+      "humidifier_output": {
+        "default": "mdi:air-humidifier"
+      },
+      "airflow": {
+        "default": "mdi:weather-windy"
+      },
+      "airflow_target": {
+        "default": "mdi:weather-windy"
+      }
+    },
+    "binary_sensor": {
+      "defrost": {
+        "default": "mdi:snowflake-melt"
+      },
+      "eco": {
+        "default": "mdi:leaf"
+      },
+      "compressor_1": {
+        "default": "mdi:heat-pump"
+      },
+      "compressor_2": {
+        "default": "mdi:heat-pump"
+      },
+      "indoor_fan": {
+        "default": "mdi:fan"
+      },
+      "electric_heater": {
+        "default": "mdi:radiator"
+      },
+      "gas_or_water_coil": {
+        "default": "mdi:fire"
+      },
+      "humidifier": {
+        "default": "mdi:air-humidifier"
+      }
+    },
+    "switch": {
+      "eco_mode": {
+        "default": "mdi:leaf"
+      },
+      "auto_temperature": {
+        "default": "mdi:thermometer-auto"
+      }
+    },
+    "number": {
+      "humidity_setpoint": {
+        "default": "mdi:water-percent"
+      },
+      "airflow_setpoint": {
+        "default": "mdi:weather-windy"
+      },
+      "air_quality_setpoint": {
+        "default": "mdi:molecule-co2"
+      }
+    }
+  }
+}
