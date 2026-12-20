@@ -20,6 +20,7 @@ from .const import (
     DEFAULT_INTERVAL,
     DOMAIN,
     FAILURES_BEFORE_ISSUE,
+    FAILURES_BEFORE_UNAVAILABLE,
     ISSUE_FAULT,
     ISSUE_NOT_RESPONDING,
     ISSUE_REFUSED,
@@ -249,6 +250,12 @@ class ClivetCoordinator(DataUpdateCoordinator[dict[int, int]]):
             self.failures += 1
             if self.failures >= FAILURES_BEFORE_ISSUE:
                 self._set_link_issue(ISSUE_REFUSED if isinstance(err, BusResponseError) else ISSUE_NOT_RESPONDING)
+            if self.data is not None and self.failures < FAILURES_BEFORE_UNAVAILABLE:
+                _LOGGER.warning(
+                    "%s: reading failed (%s/%s in a row), keeping the last values: %s",
+                    self.config_entry.title, self.failures, FAILURES_BEFORE_UNAVAILABLE, err,
+                )
+                return self.data
             raise UpdateFailed(
                 translation_domain=DOMAIN, translation_key="read_failed",
                 translation_placeholders={"error": str(err)},

@@ -139,7 +139,7 @@ Alcune unità rifiutano le letture lunghe, oppure **non rispondono affatto** per
 
 - Mentre l'unità segnala un allarme compare una **riparazione** «allarme E2» con la descrizione del manuale; sparisce quando l'allarme rientra.
 - Dopo 5 letture consecutive fallite compare una riparazione «non risponde» o «rifiuta la lettura».
-- Se l'unità non risponde tutte le entità diventano non disponibili; l'evento viene registrato una volta nel log, e una volta al ritorno.
+- Una lettura fallita ogni tanto non cambia nulla: le entità tengono gli ultimi valori e nel log compare un avviso. Se falliscono **3 letture di fila** (circa un minuto e mezzo con l'intervallo predefinito) tutte le entità diventano non disponibili; l'evento viene registrato una volta nel log, e una volta al ritorno.
 
 ## Verifica sul campo
 

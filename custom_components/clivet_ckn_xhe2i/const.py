@@ -21,6 +21,9 @@ DEFAULT_PORT = 502
 OPT_INTERVAL = "interval"
 DEFAULT_INTERVAL = 30
 
+# A shared RS485 line loses a reading now and then: keep the last values
+# until this many readings in a row have failed.
+FAILURES_BEFORE_UNAVAILABLE = 3
 FAILURES_BEFORE_ISSUE = 5
 ISSUE_NOT_RESPONDING = "not_responding"
 ISSUE_REFUSED = "read_refused"

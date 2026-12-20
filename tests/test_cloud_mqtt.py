@@ -63,7 +63,8 @@ async def test_unit_is_announced_with_bridge_ids(hass: HomeAssistant, modbus: Fa
     assert _state(broker, entry, reg.id)["state"] == "27"
 
     modbus.mode = "raise"
-    await entry.runtime_data.async_refresh()
+    for _ in range(3):  # a few lost readings keep the last values
+        await entry.runtime_data.async_refresh()
     await settle(hass)
     assert broker.retained[f"{base}/{reg.id}/availability"] == "offline"
 

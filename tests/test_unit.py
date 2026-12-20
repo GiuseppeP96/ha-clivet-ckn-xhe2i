@@ -226,6 +226,24 @@ async def test_setup_retry_and_link_issues(hass: HomeAssistant, modbus: FakeModb
     assert issues.async_get_issue(DOMAIN, f"read_refused_{entry.entry_id}") is None
 
 
+async def test_a_lost_reading_keeps_the_last_values(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    coordinator = entry.runtime_data
+    before = hass.states.get(CLIMATE).state
+    modbus.mode = "raise"
+    for _ in range(2):
+        await coordinator.async_refresh()
+        assert hass.states.get(CLIMATE).state == before
+    modbus.mode = "ok"
+    await coordinator.async_refresh()
+    assert coordinator.failures == 0
+    modbus.mode = "raise"
+    for _ in range(3):
+        await coordinator.async_refresh()
+    assert hass.states.get(CLIMATE).state == "unavailable"
+
+
 async def test_diagnostics_and_unload(hass: HomeAssistant, hass_client, modbus: FakeModbus) -> None:
     entry = make_entry(hass)
     await hass.config_entries.async_setup(entry.entry_id)
@@ -411,9 +429,9 @@ async def test_a_missed_reply_is_read_again(hass: HomeAssistant, modbus: FakeMod
     await entry.runtime_data.async_refresh()
     assert entry.runtime_data.last_update_success
     assert hass.states.get(CLIMATE).state == "off" or hass.states.get(CLIMATE).state == "cool"
-    modbus.missed_replies = 3  # three times in a row: the reading fails
+    modbus.missed_replies = 3  # three times in a row: the reading fails, the last values stay
     await entry.runtime_data.async_refresh()
-    assert not entry.runtime_data.last_update_success
+    assert entry.runtime_data.failures == 1 and entry.runtime_data.last_update_success
 
 
 async def test_write_applied_late_or_without_reply(hass: HomeAssistant, modbus: FakeModbus) -> None:
