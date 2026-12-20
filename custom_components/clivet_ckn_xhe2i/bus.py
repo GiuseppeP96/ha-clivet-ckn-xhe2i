@@ -38,14 +38,17 @@ class BusResponseError(BusError):
 
 
 def _make_client(data: Mapping[str, Any]) -> AsyncModbusSerialClient | AsyncModbusTcpClient:
-    """Retries are disabled: a write is never repeated without the user knowing."""
+    """Retries are disabled: a write is never repeated without the user knowing.
+
+    The timeout is 3 s: through a TCP gateway the unit may answer late.
+    """
     if data[CONF_TRANSPORT] == TRANSPORT_SERIAL:
         return AsyncModbusSerialClient(
             port=data[CONF_SERIAL_PORT], baudrate=data[CONF_BAUDRATE],
-            bytesize=8, parity=data.get(CONF_PARITY, "N"), stopbits=1, timeout=1, retries=0,
+            bytesize=8, parity=data.get(CONF_PARITY, "N"), stopbits=1, timeout=3, retries=0,
         )
     kwargs: dict[str, Any] = {
-        "host": data[CONF_HOST], "port": data[CONF_PORT], "timeout": 1, "retries": 0,
+        "host": data[CONF_HOST], "port": data[CONF_PORT], "timeout": 3, "retries": 0,
     }
     if data[CONF_TRANSPORT] == TRANSPORT_RTU_TCP:
         kwargs["framer"] = FramerType.RTU
