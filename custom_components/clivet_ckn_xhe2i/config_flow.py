@@ -86,7 +86,8 @@ async def async_test_connection(data: Mapping[str, Any]) -> str | None:
     except BusResponseError as err:
         _LOGGER.warning("Unit at address %s refuses the CKN-XHE2i registers: %s", data[CONF_SLAVE], err)
         return "wrong_device"
-    except (BusError, OSError, TimeoutError, ValueError):
+    except (BusError, OSError, TimeoutError, ValueError) as err:
+        _LOGGER.warning("Unit at address %s does not answer: %s", data[CONF_SLAVE], err)
         return "cannot_connect"
     finally:
         bus.close()
