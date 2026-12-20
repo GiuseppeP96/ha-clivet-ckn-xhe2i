@@ -383,3 +383,34 @@ async def test_offline_unit_is_not_learned(hass: HomeAssistant, modbus: FakeModb
     entry = make_entry(hass)
     await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+def test_apply_timeout() -> None:
+    from custom_components.clivet_ckn_xhe2i.modbus_line import apply_timeout
+
+    class Params:
+        timeout_connect = 1.0
+
+    class Ctx:
+        comm_params = Params()
+
+    class Client:
+        ctx = Ctx()
+
+    client = Client()
+    apply_timeout(client, 3.0)
+    assert client.ctx.comm_params.timeout_connect == 3.0
+    apply_timeout(object(), 3.0)  # clients without those attributes are left alone
+
+
+async def test_a_missed_reply_is_read_again(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    """A gateway busy with other devices misses a reply now and then: not unavailable."""
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    modbus.missed_replies = 1
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.last_update_success
+    assert hass.states.get(CLIMATE).state == "off" or hass.states.get(CLIMATE).state == "cool"
+    modbus.missed_replies = 2  # twice in a row: the reading fails
+    await entry.runtime_data.async_refresh()
+    assert not entry.runtime_data.last_update_success

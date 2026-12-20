@@ -11,13 +11,13 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    CONCENTRATION_PARTS_PER_MILLION,
     PERCENTAGE,
     REVOLUTIONS_PER_MINUTE,
     EntityCategory,
     UnitOfElectricCurrent,
     UnitOfFrequency,
     UnitOfPressure,
+    UnitOfRatio,
     UnitOfTemperature,
     UnitOfVolumeFlowRate,
 )
@@ -75,7 +75,7 @@ DESCRIPTIONS: tuple[ValueDescription, ...] = (
               SensorDeviceClass.HUMIDITY, optional=True),
     _describe(Value("humidity_outdoor", 231, minimum=0, maximum=100), PERCENTAGE,
               SensorDeviceClass.HUMIDITY, optional=True),
-    _describe(Value("co2", 232, minimum=0, maximum=2000), CONCENTRATION_PARTS_PER_MILLION,
+    _describe(Value("co2", 232, minimum=0, maximum=2000), UnitOfRatio.PARTS_PER_MILLION,
               SensorDeviceClass.CO2, optional=True),
     _describe(Value("pressure_in", 228, minimum=0, maximum=2000), UnitOfPressure.PA,
               SensorDeviceClass.PRESSURE, optional=True),

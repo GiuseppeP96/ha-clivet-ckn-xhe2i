@@ -21,12 +21,18 @@ from .const import (
     TRANSPORT_RTU_TCP,
     TRANSPORT_SERIAL,
 )
-from .modbus_line import ModbusLine, acquire_line, release_line
+from .modbus_line import ModbusLine, acquire_line, apply_timeout, release_line
 
 _LOGGER = logging.getLogger(__name__)
 
 # Idle time between two requests on the line.
 _MIN_GAP = 0.02
+# Seconds to wait for the unit: through a TCP gateway shared with other devices
+# it may answer late. Applied to every request, also on a line opened by another
+# integration with a shorter timeout.
+TIMEOUT = 3.0
+# Pause before repeating a read that got no reply (reads only, never writes).
+RETRY_DELAY = 0.5
 
 
 class BusError(Exception):
@@ -45,10 +51,10 @@ def _make_client(data: Mapping[str, Any]) -> AsyncModbusSerialClient | AsyncModb
     if data[CONF_TRANSPORT] == TRANSPORT_SERIAL:
         return AsyncModbusSerialClient(
             port=data[CONF_SERIAL_PORT], baudrate=data[CONF_BAUDRATE],
-            bytesize=8, parity=data.get(CONF_PARITY, "N"), stopbits=1, timeout=3, retries=0,
+            bytesize=8, parity=data.get(CONF_PARITY, "N"), stopbits=1, timeout=TIMEOUT, retries=0,
         )
     kwargs: dict[str, Any] = {
-        "host": data[CONF_HOST], "port": data[CONF_PORT], "timeout": 3, "retries": 0,
+        "host": data[CONF_HOST], "port": data[CONF_PORT], "timeout": TIMEOUT, "retries": 0,
     }
     if data[CONF_TRANSPORT] == TRANSPORT_RTU_TCP:
         kwargs["framer"] = FramerType.RTU
@@ -76,6 +82,7 @@ class ModbusBus:
                     if delay > 0:
                         await asyncio.sleep(delay)
                 client = line.get_client()
+                apply_timeout(client, TIMEOUT)
                 if not client.connected and not await client.connect():
                     raise BusError("Could not connect")
                 response = await getattr(client, method)(address, device_id=slave, **kwargs)
@@ -94,8 +101,14 @@ class ModbusBus:
         return response
 
     async def read_registers(self, slave: int, address: int, count: int) -> list[int]:
-        """Read `count` holding registers with FC03."""
-        response = await self._call("read_holding_registers", slave, address, count=count)
+        """Read `count` holding registers with FC03; a read without reply is tried once more."""
+        try:
+            response = await self._call("read_holding_registers", slave, address, count=count)
+        except BusResponseError:
+            raise
+        except BusError:
+            await asyncio.sleep(RETRY_DELAY)
+            response = await self._call("read_holding_registers", slave, address, count=count)
         registers: list[int] = list(response.registers)
         if len(registers) < count:
             raise BusResponseError(f"read {address}: short response")

@@ -64,6 +64,7 @@ class FakeModbus:
         self.max_count: int | None = None  # longer reads are refused
         self.bad_addresses: set[int] = set()  # reads touching them are refused
         self.silent_addresses: set[int] = set()  # reads touching them get no reply
+        self.missed_replies = 0  # the next reads get no reply, then the unit answers again
         self._connected = False
         self.calls: list[tuple[str, int, int]] = []
         self.closed = 0
@@ -95,6 +96,9 @@ class FakeModbus:
             return self._fail()
         if self.silent_addresses & set(range(address, address + count)):
             return None
+        if self.missed_replies:
+            self.missed_replies -= 1
+            return None
         if (self.max_count is not None and count > self.max_count) or (
             self.bad_addresses & set(range(address, address + count))
         ):
@@ -117,6 +121,7 @@ class FakeModbus:
 def modbus() -> Generator[FakeModbus]:
     fake = FakeModbus()
     with (
+        patch("custom_components.clivet_ckn_xhe2i.bus.RETRY_DELAY", 0),
         patch("custom_components.clivet_ckn_xhe2i.bus.AsyncModbusTcpClient", return_value=fake),
         patch("custom_components.clivet_ckn_xhe2i.bus.AsyncModbusSerialClient", return_value=fake),
     ):

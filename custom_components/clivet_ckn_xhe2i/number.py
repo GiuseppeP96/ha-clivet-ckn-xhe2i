@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from homeassistant.components.number import NumberEntity, NumberEntityDescription, NumberMode
-from homeassistant.const import CONCENTRATION_PARTS_PER_MILLION, PERCENTAGE, UnitOfVolumeFlowRate
+from homeassistant.const import PERCENTAGE, UnitOfRatio, UnitOfVolumeFlowRate
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -34,7 +34,7 @@ DESCRIPTIONS = (
                         entity_registry_enabled_default=False),
     SetpointDescription(key="air_quality_setpoint", value=SETPOINTS["air_quality_setpoint"],
                         native_min_value=0, native_max_value=2000, native_step=10,
-                        native_unit_of_measurement=CONCENTRATION_PARTS_PER_MILLION,
+                        native_unit_of_measurement=UnitOfRatio.PARTS_PER_MILLION,
                         entity_registry_enabled_default=False),
 )
 
