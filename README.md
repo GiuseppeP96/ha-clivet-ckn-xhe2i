@@ -112,7 +112,8 @@ L'entità clima porta il nome del dispositivo.
 Ogni scrittura usa FC06 ed è confermata rileggendo il registro.
 
 - L'unità applica il comando poco dopo averlo ricevuto: la rilettura viene ripetuta per circa 3 secondi.
-- Dietro un gateway affollato la risposta alla scrittura può andare persa: in quel caso decide la rilettura, e la scrittura non viene mai rinviata.
+- Dietro un gateway affollato la risposta alla scrittura può andare persa: in quel caso decide la rilettura. Se il valore non compare, la scrittura viene rinviata, fino a 3 invii in tutto; è sicuro perché ogni comando scrive un valore assoluto.
+- Ogni lettura senza risposta viene ritentata fino a 3 volte, a mezzo secondo di distanza, prima di considerarla fallita.
 - Se l'unità rifiuta la scrittura compare un errore che ricorda di verificare `EnOnOff = 2` ed `EnMode = 2`. Se il valore non cambia compare «non confermato»; se in più l'unità non ha mai risposto, «scrittura non riuscita».
 - Dopo qualsiasi errore l'unità viene riletta, così le entità mostrano lo stato reale.
 - Con i comandi disabilitati l'entità clima resta visibile ma rifiuta i comandi.

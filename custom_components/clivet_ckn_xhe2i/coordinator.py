@@ -52,6 +52,8 @@ CHUNK = 8
 # Seconds before each read-back of a write: the unit applies it a little later
 # than it acknowledges it (about 3 s in total).
 CONFIRM_DELAYS = (0.2, 0.5, 1.0, 1.5)
+# Times a write is sent when its value does not show (absolute values: harmless).
+WRITE_ATTEMPTS = 3
 # Readings after which what the unit refused is tried again (1 hour at 30 s).
 RELEARN_EVERY = 120
 
@@ -279,26 +281,33 @@ class ClivetCoordinator(DataUpdateCoordinator[dict[int, int]]):
             raise
 
     async def _async_write_confirmed(self, register: int, value: int, placeholders: dict[str, str]) -> None:
+        """Write, then read back until the value shows; write again if it does not.
+
+        The control registers hold absolute values, so sending the same value again
+        is harmless when the first write was applied after all.
+        """
         lost: BusError | None = None
-        try:
-            await self.bus.write_register(self.slave, register, value)
-        except BusResponseError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="write_refused",
-                translation_placeholders={**placeholders, "error": str(err)},
-            ) from err
-        except BusError as err:
-            lost = err  # maybe applied: the read-back tells
-        for delay in CONFIRM_DELAYS:
-            await asyncio.sleep(delay)
+        for _ in range(WRITE_ATTEMPTS):
             try:
-                readback = (await self.bus.read_registers(self.slave, register, 1))[0]
+                await self.bus.write_register(self.slave, register, value)
+            except BusResponseError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="write_refused",
+                    translation_placeholders={**placeholders, "error": str(err)},
+                ) from err
             except BusError as err:
-                lost = lost or err
-                continue
-            if readback == value:
-                self.async_set_updated_data({**self.data, register: readback})
-                return
+                lost = err  # maybe applied: the read-back tells
+            for delay in CONFIRM_DELAYS:
+                await asyncio.sleep(delay)
+                try:
+                    readback = (await self.bus.read_registers(self.slave, register, 1))[0]
+                except BusError as err:
+                    lost = lost or err
+                    continue
+                if readback == value:
+                    self.async_set_updated_data({**self.data, register: readback})
+                    return
+            _LOGGER.info("%s: register %s not yet %s, writing it again", self.config_entry.title, register, value)
         if lost is not None:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="write_failed",

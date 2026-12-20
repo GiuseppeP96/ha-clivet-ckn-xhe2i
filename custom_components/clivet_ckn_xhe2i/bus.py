@@ -31,7 +31,9 @@ _MIN_GAP = 0.02
 # it may answer late. Applied to every request, also on a line opened by another
 # integration with a shorter timeout.
 TIMEOUT = 3.0
-# Pause before repeating a read that got no reply (reads only, never writes).
+# Attempts for a read that gets no reply, and the pause between them. Writes are
+# repeated by the coordinator, which first checks whether they were applied.
+READ_ATTEMPTS = 3
 RETRY_DELAY = 0.5
 
 
@@ -101,14 +103,17 @@ class ModbusBus:
         return response
 
     async def read_registers(self, slave: int, address: int, count: int) -> list[int]:
-        """Read `count` holding registers with FC03; a read without reply is tried once more."""
-        try:
-            response = await self._call("read_holding_registers", slave, address, count=count)
-        except BusResponseError:
-            raise
-        except BusError:
-            await asyncio.sleep(RETRY_DELAY)
-            response = await self._call("read_holding_registers", slave, address, count=count)
+        """Read `count` holding registers with FC03; a read without reply is tried again."""
+        for attempt in range(READ_ATTEMPTS):
+            try:
+                response = await self._call("read_holding_registers", slave, address, count=count)
+                break
+            except BusResponseError:
+                raise
+            except BusError:
+                if attempt == READ_ATTEMPTS - 1:
+                    raise
+                await asyncio.sleep(RETRY_DELAY)
         registers: list[int] = list(response.registers)
         if len(registers) < count:
             raise BusResponseError(f"read {address}: short response")

@@ -411,7 +411,7 @@ async def test_a_missed_reply_is_read_again(hass: HomeAssistant, modbus: FakeMod
     await entry.runtime_data.async_refresh()
     assert entry.runtime_data.last_update_success
     assert hass.states.get(CLIMATE).state == "off" or hass.states.get(CLIMATE).state == "cool"
-    modbus.missed_replies = 2  # twice in a row: the reading fails
+    modbus.missed_replies = 3  # three times in a row: the reading fails
     await entry.runtime_data.async_refresh()
     assert not entry.runtime_data.last_update_success
 
@@ -427,7 +427,7 @@ async def test_write_applied_late_or_without_reply(hass: HomeAssistant, modbus: 
     modbus.lose_write_reply = True
     await _call(hass, "climate", "set_hvac_mode", CLIMATE, hvac_mode="heat")
     assert hass.states.get(CLIMATE).state == "heat"
-    assert len([c for c in modbus.calls if c == ("write", 0, 2)]) == 1  # never sent twice
+    assert len([c for c in modbus.calls if c == ("write", 0, 2)]) == 1  # applied: not sent again
 
 
 async def test_failed_write_shows_the_real_state(hass: HomeAssistant, modbus: FakeModbus) -> None:
@@ -475,3 +475,23 @@ async def test_learned_registers_survive_a_restart(hass: HomeAssistant, modbus: 
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert key not in hass_storage
+
+
+async def test_lost_write_is_sent_again(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    """On a lossy line a write may never reach the unit: it is sent again until the value shows."""
+    entry = make_entry(hass, write_enabled=True)
+    await hass.config_entries.async_setup(entry.entry_id)
+    original = modbus.write_register
+    lost = {"left": 2}
+
+    async def lossy(address: int, *, value: int, device_id: int) -> object:
+        if lost["left"]:
+            lost["left"] -= 1
+            modbus.calls.append(("write", address, value))
+            return None  # lost on the way: not applied, no reply
+        return await original(address, value=value, device_id=device_id)
+
+    modbus.write_register = lossy  # type: ignore[method-assign]
+    await _call(hass, "switch", "turn_off", "switch.clivet_eco_mode")
+    assert modbus.memory[5] == 0
+    assert len([c for c in modbus.calls if c == ("write", 5, 0)]) == 3
