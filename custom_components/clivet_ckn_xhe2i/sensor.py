@@ -68,7 +68,7 @@ def _percent(key: str, address: int, **kwargs: Any) -> ValueDescription:
 # reach, so that the "no value" codes of absent components are not shown.
 DESCRIPTIONS: tuple[ValueDescription, ...] = (
     *(
-        _describe(value, UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, optional=True, precision=1)
+        _describe(value, UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, optional=True, precision=0)
         for value in TEMPERATURES
     ),
     _describe(Value("humidity_return", 230, minimum=0, maximum=100), PERCENTAGE,

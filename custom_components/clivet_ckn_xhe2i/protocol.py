@@ -4,14 +4,18 @@ Every value is described once here: address, encoding, scale, unit and the range
 the manual documents. A value outside its range is reported as "not available":
 that is how an absent optional probe is recognised.
 
-The manual does not state the scales. They are set to whole units (scale 1),
-which matches the documented ranges (setpoint 16-28 °C, temperatures -25-70 °C);
-the diagnostics download contains every raw register to confirm them on site.
+The manual does not state the scales. They are whole units (scale 1), confirmed
+on a size 14.2 unit (setpoint 19 = 19 °C, temperatures, setpoints); the
+diagnostics download contains every raw register to check other units.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import IntEnum
+
+# Values the unit returns for a probe or component that is not installed
+# (seen in the field: 29999 for Tw and humidity, 0x8000 for pressures and CO2).
+NOT_AVAILABLE = frozenset({29999, 0x8000})
 
 # Two blocks, read with one FC03 request each.
 CONTROL_ADDRESS, CONTROL_COUNT = 0, 7
@@ -61,7 +65,7 @@ class Value:
 
     def read(self, registers: dict[int, int]) -> float | None:
         raw = registers.get(self.address)
-        if raw is None:
+        if raw is None or raw in NOT_AVAILABLE:
             return None
         if self.signed and raw >= 0x8000:
             raw -= 0x10000

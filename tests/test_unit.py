@@ -43,6 +43,8 @@ def test_protocol() -> None:
     assert temperature.read({1: 0xFFF6}) == -10
     assert temperature.read({1: 0x8000}) is None
     assert temperature.read({}) is None
+    # "Not installed" codes seen in the field, whatever the range.
+    assert Value("x", 1).read({1: 29999}) is None and Value("x", 1).read({1: 0x8000}) is None
 
 
 async def test_setup_and_sensors(hass: HomeAssistant, modbus: FakeModbus) -> None:

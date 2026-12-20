@@ -46,7 +46,7 @@ def default_registers() -> dict[int, int]:
         205: 6, 207: 58, 209: 240, 210: 650, 211: 60, 214: 35,
         217: 26, 219: 12, 220: 38, 221: 31, 222: 65, 227: 0x8000,  # T1 26, T2 12, T3 38, T4 31, TP1 65
         224: 0x8000, 225: 0x8000, 226: 0xFFE7,  # TF absent, T2B -25
-        230: 0xFFFF, 231: 0xFFFF, 232: 0xFFFF, 228: 0xFFFF, 229: 0xFFFF,  # no humidity, CO2, pressures
+        230: 29999, 231: 29999, 232: 0x8000, 228: 0x8000, 229: 0x8000,  # as on the field unit
         212: 0xFFFF, 216: 0xFFFF, 206: 0xFFFF, 208: 0xFFFF,
         213: 0xFFFF, 234: 0xFFFF, 235: 0xFFFF, 218: 0x8000, 223: 0x8000,
     })

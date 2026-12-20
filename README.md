@@ -7,7 +7,7 @@ Integrazione per la pompa di calore roof-top **Clivet CKN-XHE2i** (taglie 7.1, 1
 
 La conformità alla [Integration Quality Scale](https://contributors.home-assistant.io/core/quality-scale/rules/) di Home Assistant fino al livello **Platinum** è documentata regola per regola in [`quality_scale.yaml`](custom_components/clivet_ckn_xhe2i/quality_scale.yaml).
 
-**In fase di collaudo.** Il manuale (M06K40A18-00, sezione Modbus) elenca i registri ma non indica scale né il significato di tutte le sonde: vedi [Verifica sul campo](#verifica-sul-campo).
+**In fase di collaudo.** Scale verificate su un'unità taglia 14.2 (valori in unità intere); il significato di alcune sonde resta da confermare: vedi [Verifica sul campo](#verifica-sul-campo). Su quell'unità il registro 216 (portata d'aria richiesta) non risponde e viene escluso automaticamente.
 
 ## Dispositivi supportati
 
@@ -115,6 +115,7 @@ Ogni scrittura usa FC06 ed è confermata rileggendo il registro. Se l'unità rif
 
 - I **sensori** dei componenti opzionali vengono creati solo quando l'unità riporta un valore valido per la prima volta, anche dopo l'installazione e senza ricaricare l'integrazione. Un valore fuori dall'intervallo valido (come quello di una sonda assente) rende il sensore non disponibile.
 - I **bit di stato** e i **setpoint** dei componenti opzionali esistono ma sono disabilitati: si abilitano da Impostazioni → Entità.
+- L'unità segnala un componente non installato con i valori **29999** (sonde di temperatura e umidità) e **32768** (pressioni e CO2): vengono sempre considerati «non disponibile».
 - Intervalli validi: quelli del manuale; dove il manuale non li indica (portata, correnti, frequenze, valvola, ventilatore esterno) sono limiti di plausibilità (20 000 m³/h, 100 A, 200 Hz, 5000 passi, 3000 rpm).
 
 ### Registri rifiutati
