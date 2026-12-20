@@ -440,3 +440,38 @@ async def test_failed_write_shows_the_real_state(hass: HomeAssistant, modbus: Fa
     assert err.value.translation_key == "write_failed"  # no reply and not applied
     await hass.async_block_till_done()
     assert hass.states.get(CLIMATE).attributes["temperature"] == 24  # re-read, unchanged
+
+
+async def test_learned_registers_survive_a_restart(hass: HomeAssistant, modbus: FakeModbus, hass_storage: dict) -> None:
+    """Relearning silent registers costs a timeout each: at the next start they are skipped at once."""
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from homeassistant.util import dt as dt_util
+    from datetime import timedelta
+
+    modbus.max_count = 8
+    modbus.silent_addresses = {216}
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))  # delayed save
+    await hass.async_block_till_done()
+    key = f"{DOMAIN}_registers_{entry.entry_id}"
+    assert hass_storage[key]["data"]["learned"] == {"split_blocks": [200], "silent": [216], "refused": []}
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    modbus.calls.clear()
+    await hass.config_entries.async_setup(entry.entry_id)
+    reads = [c for c in modbus.calls if c[0] == "read"]
+    assert ("read", 200, 37) not in reads  # the block is not tried whole again
+    assert not any(a <= 216 < a + n for _, a, n in reads)  # nor the silent register
+    assert entry.runtime_data.reader.silent == {216}
+
+    # Learned for another address: ignored.
+    await hass.config_entries.async_unload(entry.entry_id)
+    hass_storage[key]["data"]["unit"] = "tcp:192.0.2.1:502:99"
+    modbus.silent_addresses = set()
+    await hass.config_entries.async_setup(entry.entry_id)
+    assert not entry.runtime_data.reader.silent
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert key not in hass_storage

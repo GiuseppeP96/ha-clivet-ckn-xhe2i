@@ -4,11 +4,13 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .bus import BusError, BusResponseError, ModbusBus
@@ -38,6 +40,10 @@ from .protocol import (
 _LOGGER = logging.getLogger(__name__)
 
 type ClivetConfigEntry = ConfigEntry[ClivetCoordinator]
+
+
+def learned_store_key(entry_id: str) -> str:
+    return f"{DOMAIN}_registers_{entry_id}"
 
 
 BLOCKS = ((CONTROL_ADDRESS, CONTROL_COUNT), (STATUS_ADDRESS, STATUS_COUNT))
@@ -76,6 +82,19 @@ class RegisterReader:
         self.split_blocks: set[int] = set()
         self.last_refusal: str | None = None
         self._readings = 0
+        self.changed = False  # what was learned changed in the last reading
+
+    def learned(self) -> dict[str, list[int]]:
+        return {
+            "split_blocks": sorted(self.split_blocks),
+            "silent": sorted(self.silent),
+            "refused": sorted(self.refused),
+        }
+
+    def restore(self, learned: dict[str, list[int]]) -> None:
+        self.split_blocks = set(learned.get("split_blocks", []))
+        self.silent = set(learned.get("silent", []))
+        self.refused = set(learned.get("refused", []))
 
     @staticmethod
     def _runs(start: int, count: int, skipped: set[int]) -> list[tuple[int, int]]:
@@ -146,6 +165,7 @@ class RegisterReader:
                 "Unit %s does not answer for registers %s: they are skipped until the integration is reloaded",
                 self.slave, sorted(silent - self.silent),
             )
+        self.changed = (refused, silent, split) != (self.refused, self.silent, self.split_blocks)
         self.refused, self.silent, self.split_blocks = refused, silent, split
         return registers
 
@@ -170,11 +190,25 @@ class ClivetCoordinator(DataUpdateCoordinator[dict[int, int]]):
         self.write_enabled = bool(entry.data.get(CONF_WRITE_ENABLED, False))
         self.failures = 0
         self.reader = RegisterReader(bus, self.slave)
+        # What the reader learns survives restarts: relearning silent registers
+        # costs a timeout each. It is tied to the connection and address.
+        self._store: Store[dict[str, Any]] = Store(hass, 1, learned_store_key(entry.entry_id))
 
     @property
     def size(self) -> str | None:
         """Unit size from the encoder setting (register 202)."""
         return SIZES.get(self.data.get(REG_SIZE, -1)) if self.data else None
+
+    async def async_load_learned(self) -> None:
+        """Reuse what was learned about this unit, unless address or connection changed."""
+        stored = await self._store.async_load()
+        if stored and stored.get("unit") == self.config_entry.unique_id:
+            self.reader.restore(stored.get("learned", {}))
+
+    def _save_learned(self) -> None:
+        self._store.async_delay_save(
+            lambda: {"unit": self.config_entry.unique_id, "learned": self.reader.learned()}, 5
+        )
 
     # --- repair issues -------------------------------------------------------------
 
@@ -207,6 +241,8 @@ class ClivetCoordinator(DataUpdateCoordinator[dict[int, int]]):
     async def _async_update_data(self) -> dict[int, int]:
         try:
             registers = await self.reader.async_read()
+            if self.reader.changed:
+                self._save_learned()
         except BusError as err:
             self.failures += 1
             if self.failures >= FAILURES_BEFORE_ISSUE:

@@ -130,7 +130,7 @@ Alcune unità rifiutano le letture lunghe, oppure **non rispondono affatto** per
 
 - Una mancata risposta viene trattata così solo se l'unità ha già risposto nella stessa lettura; se non risponde alla prima richiesta, l'unità è considerata spenta o scollegata.
 - I registri **rifiutati** (eccezione Modbus) vengono riprovati circa ogni ora (ogni 120 letture); quelli **senza risposta** restano esclusi fino al successivo ricaricamento dell'integrazione, perché ognuno costa un timeout di 3 secondi.
-- La prima lettura dopo l'installazione può quindi richiedere fino a circa un minuto; le successive leggono solo i registri disponibili.
+- La prima lettura dopo l'installazione può quindi richiedere fino a circa un minuto. Quanto appreso viene **salvato** e riusato ai riavvii successivi, che tornano rapidi; viene dimenticato cambiando indirizzo o connessione con Riconfigura, o eliminando la voce.
 - Il test di connessione del form legge soltanto i registri 0–6.
 - Log e diagnostica riportano cosa manca: `split_blocks`, `refused_registers`, `silent_registers` e `last_refusal`.
 
