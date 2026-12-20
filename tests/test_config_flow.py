@@ -31,6 +31,9 @@ async def test_user_flow_tcp_with_errors_then_success(hass: HomeAssistant, modbu
     modbus.mode = "refuse"
     retry = await hass.config_entries.flow.async_configure(result["flow_id"], TCP)
     assert retry["errors"] == {"base": "wrong_device"}
+    # Long reads refused: the test still succeeds by reading in smaller groups.
+    modbus.mode = "ok"
+    modbus.max_count = 4
     modbus.mode = "ok"
     done = await hass.config_entries.flow.async_configure(result["flow_id"], TCP)
     assert done["type"] is FlowResultType.CREATE_ENTRY

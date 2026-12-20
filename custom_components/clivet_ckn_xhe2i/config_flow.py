@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 import probatio as vol
@@ -36,6 +37,8 @@ from .const import (
 )
 from .coordinator import async_read_registers
 from .modbus_line import line_key
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _device_schema(defaults: Mapping[str, Any]) -> vol.Schema:
@@ -80,7 +83,8 @@ async def async_test_connection(data: Mapping[str, Any]) -> str | None:
     bus = ModbusBus.standalone(data)
     try:
         await async_read_registers(bus, int(data[CONF_SLAVE]))
-    except BusResponseError:
+    except BusResponseError as err:
+        _LOGGER.warning("Unit at address %s refuses the CKN-XHE2i registers: %s", data[CONF_SLAVE], err)
         return "wrong_device"
     except (BusError, OSError, TimeoutError, ValueError):
         return "cannot_connect"

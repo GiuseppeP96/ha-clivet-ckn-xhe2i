@@ -117,6 +117,10 @@ Ogni scrittura usa FC06 ed è confermata rileggendo il registro. Se l'unità rif
 - I **bit di stato** e i **setpoint** dei componenti opzionali esistono ma sono disabilitati: si abilitano da Impostazioni → Entità.
 - Intervalli validi: quelli del manuale; dove il manuale non li indica (portata, correnti, frequenze, valvola, ventilatore esterno) sono limiti di plausibilità (20 000 m³/h, 100 A, 200 Hz, 5000 passi, 3000 rpm).
 
+### Registri rifiutati
+
+Alcune centraline rifiutano le letture lunghe o i registri che non gestiscono. Se l'unità rifiuta un blocco, l'integrazione lo rilegge a gruppi di 8 registri; se rifiuta un gruppo, legge i suoi registri uno per uno e salta quelli rifiutati, le cui entità restano non disponibili. Cosa viene rifiutato compare nel log e nella diagnostica (`split_blocks`, `refused_registers`, `last_refusal` con il codice di eccezione Modbus). Un rifiuto totale è considerato temporaneo, e i limiti appresi vengono riprovati circa ogni ora (ogni 120 letture).
+
 ### Allarmi e riparazioni
 
 - Mentre l'unità segnala un allarme compare una **riparazione** «allarme E2» con la descrizione del manuale; sparisce quando l'allarme rientra.
@@ -203,7 +207,7 @@ Da Opzioni → «Mirror MQTT» l'integrazione pubblica le proprie entità su un 
 | Sintomo | Cosa controllare |
 |---|---|
 | «Impossibile comunicare» | Porta seriale o convertitore a 9600 8N1, indirizzo = encoder + 1, fili A/B, alimentazione. Dopo aver cambiato l'encoder l'unità va spenta e riaccesa. |
-| «Rifiuta la lettura» | Un altro dispositivo con lo stesso indirizzo, oppure non è una CKN-XHE2i. |
+| «Rifiuta la lettura» / «rifiuta tutti i registri» | L'unità risponde ma rifiuta ogni registro: verifica che il cavo sia sulla porta BMS e l'indirizzo. Il codice di eccezione Modbus è nel log (`custom_components.clivet_ckn_xhe2i`). |
 | «L'unità ha rifiutato la scrittura» | `EnOnOff = 2` ed `EnMode = 2` non impostati, oppure valore fuori dai limiti dell'unità. |
 | «I comandi sono disabilitati» | Abilita i comandi con Riconfigura. |
 | Un sensore atteso non compare | Il componente non è presente o la sonda riporta un valore fuori intervallo: controlla il registro nella diagnostica. |

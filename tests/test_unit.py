@@ -294,3 +294,56 @@ async def test_line_is_shared_across_integrations(hass: HomeAssistant) -> None:
     with patch.object(bus_module, "AsyncModbusTcpClient") as tcp:
         bus_module._make_client({"transport": "rtu_tcp", "host": "h", "port": 1})
     assert "framer" in tcp.call_args.kwargs
+
+
+async def test_long_reads_refused(hass: HomeAssistant, hass_client, modbus: FakeModbus, caplog: pytest.LogCaptureFixture) -> None:
+    modbus.max_count = 10
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("sensor.clivet_temperature_t1").state == "26"
+    assert "in smaller groups" in caplog.text
+    reader = entry.runtime_data.reader
+    assert reader.split_blocks == {200} and not reader.refused  # 7 registers fit in 10
+    modbus.calls.clear()
+    await entry.runtime_data.async_refresh()
+    reads = [c for c in modbus.calls if c[0] == "read"]
+    assert all(count <= 8 for _, _, count in reads) and len(reads) == 1 + 5  # 7 and 37 registers in groups of 8
+    diag = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    assert diag["split_blocks"] == [200] and diag["refused_registers"] == []
+
+
+async def test_single_registers_refused(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    modbus.bad_addresses = {236, 217}
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    reader = entry.runtime_data.reader
+    assert reader.refused == {217, 236}
+    assert hass.states.get("sensor.clivet_temperature_t1") is None  # refused: never created
+    assert hass.states.get("sensor.clivet_temperature_t2").state == "12"
+    assert hass.states.get(CLIMATE).attributes["current_temperature"] is None
+    modbus.calls.clear()
+    await entry.runtime_data.async_refresh()
+    reads = [c for c in modbus.calls if c[0] == "read"]
+    assert not any(address in (217, 236) for _, address, _ in reads)
+
+
+async def test_everything_refused(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    modbus.bad_addresses = set(range(0, 7)) | set(range(200, 237))
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_refusals_are_relearned(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    from custom_components.clivet_ckn_xhe2i import coordinator as coordinator_module
+
+    modbus.bad_addresses = {236}
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    reader = entry.runtime_data.reader
+    assert reader.refused == {236}
+    modbus.bad_addresses = set()
+    reader._readings = coordinator_module.RELEARN_EVERY - 1
+    await entry.runtime_data.async_refresh()
+    assert not reader.refused and not reader.split_blocks

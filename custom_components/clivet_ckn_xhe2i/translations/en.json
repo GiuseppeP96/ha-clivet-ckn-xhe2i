@@ -54,7 +54,7 @@
     },
     "error": {
       "cannot_connect": "The unit does not answer: check address, port and wiring.",
-      "wrong_device": "The device refused the read: check the address and that it is a CKN-XHE2i."
+      "wrong_device": "The device answers but refuses every CKN-XHE2i register: check the address and that it is the BMS port of the unit. The exception code is in the log."
     }
   },
   "options": {

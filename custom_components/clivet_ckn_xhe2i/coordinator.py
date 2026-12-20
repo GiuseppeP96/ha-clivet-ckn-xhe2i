@@ -39,13 +39,92 @@ _LOGGER = logging.getLogger(__name__)
 type ClivetConfigEntry = ConfigEntry[ClivetCoordinator]
 
 
-async def async_read_registers(bus: ModbusBus, slave: int) -> dict[int, int]:
-    """Both register blocks, keyed by register number."""
-    registers: dict[int, int] = {}
-    for address, count in ((CONTROL_ADDRESS, CONTROL_COUNT), (STATUS_ADDRESS, STATUS_COUNT)):
-        words = await bus.read_registers(slave, address, count)
+BLOCKS = ((CONTROL_ADDRESS, CONTROL_COUNT), (STATUS_ADDRESS, STATUS_COUNT))
+# Registers per request once a whole block has been refused.
+CHUNK = 8
+# Readings after which what the unit refused is tried again (1 hour at 30 s).
+RELEARN_EVERY = 120
+
+
+class RegisterReader:
+    """Reads both register blocks, adapting to what the unit accepts.
+
+    A block is read with one request. If the unit refuses it (Modbus exception),
+    the block is read in groups of CHUNK registers; a refused group is read
+    register by register, and registers refused on their own are skipped (their
+    entities stay unavailable). What is learned is kept only when the unit
+    returned at least some registers in the same reading - a unit refusing
+    everything is a temporary condition - and is forgotten every RELEARN_EVERY
+    readings, so that a refusal is never permanent. Transport errors fail the
+    whole reading.
+    """
+
+    def __init__(self, bus: ModbusBus, slave: int) -> None:
+        self.bus = bus
+        self.slave = slave
+        self.refused: set[int] = set()
+        self.split_blocks: set[int] = set()
+        self.last_refusal: str | None = None
+        self._readings = 0
+
+    @staticmethod
+    def _runs(start: int, count: int, refused: set[int]) -> list[tuple[int, int]]:
+        runs: list[tuple[int, int]] = []
+        for address in range(start, start + count):
+            if address in refused:
+                continue
+            if runs and runs[-1][0] + runs[-1][1] == address and runs[-1][1] < CHUNK:
+                runs[-1] = (runs[-1][0], runs[-1][1] + 1)
+            else:
+                runs.append((address, 1))
+        return runs
+
+    async def _read(self, registers: dict[int, int], address: int, count: int) -> None:
+        words = await self.bus.read_registers(self.slave, address, count)
         registers.update(zip(range(address, address + count), words, strict=True))
-    return registers
+
+    async def async_read(self) -> dict[int, int]:
+        self._readings += 1
+        if self._readings % RELEARN_EVERY == 0:
+            self.refused.clear()
+            self.split_blocks.clear()
+        refused, split = set(self.refused), set(self.split_blocks)
+        registers: dict[int, int] = {}
+        for start, count in BLOCKS:
+            if start not in split:
+                try:
+                    await self._read(registers, start, count)
+                    continue
+                except BusResponseError as err:
+                    split.add(start)
+                    self.last_refusal = str(err)
+            for address, size in self._runs(start, count, refused):
+                try:
+                    await self._read(registers, address, size)
+                    continue
+                except BusResponseError as err:
+                    self.last_refusal = str(err)
+                for single in range(address, address + size):
+                    try:
+                        await self._read(registers, single, 1)
+                    except BusResponseError:
+                        refused.add(single)
+        if not registers:
+            raise BusResponseError(f"every register refused ({self.last_refusal})")
+        for start in sorted(split - self.split_blocks):
+            _LOGGER.warning(
+                "Unit %s refuses the registers from %s in one request (%s): reading them in smaller groups",
+                self.slave, start, self.last_refusal,
+            )
+        if refused - self.refused:
+            _LOGGER.warning("Unit %s refuses registers %s: they are skipped", self.slave, sorted(refused - self.refused))
+        self.refused, self.split_blocks = refused, split
+        return registers
+
+
+async def async_read_registers(bus: ModbusBus, slave: int) -> dict[int, int]:
+    """Both register blocks once, keyed by register number (connection test)."""
+    return await RegisterReader(bus, slave).async_read()
 
 
 class ClivetCoordinator(DataUpdateCoordinator[dict[int, int]]):
@@ -62,6 +141,7 @@ class ClivetCoordinator(DataUpdateCoordinator[dict[int, int]]):
         self.slave = int(entry.data[CONF_SLAVE])
         self.write_enabled = bool(entry.data.get(CONF_WRITE_ENABLED, False))
         self.failures = 0
+        self.reader = RegisterReader(bus, self.slave)
 
     @property
     def size(self) -> str | None:
@@ -98,7 +178,7 @@ class ClivetCoordinator(DataUpdateCoordinator[dict[int, int]]):
 
     async def _async_update_data(self) -> dict[int, int]:
         try:
-            registers = await async_read_registers(self.bus, self.slave)
+            registers = await self.reader.async_read()
         except BusError as err:
             self.failures += 1
             if self.failures >= FAILURES_BEFORE_ISSUE:

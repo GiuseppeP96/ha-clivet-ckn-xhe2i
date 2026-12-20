@@ -54,7 +54,7 @@
     },
     "error": {
       "cannot_connect": "L'unità non risponde: verifica indirizzo, porta e cablaggio.",
-      "wrong_device": "Il dispositivo ha rifiutato la lettura: verifica indirizzo e che sia una CKN-XHE2i."
+      "wrong_device": "Il dispositivo risponde ma rifiuta tutti i registri della CKN-XHE2i: verifica l'indirizzo e che sia la porta BMS dell'unità. Il codice di eccezione è nel log."
     }
   },
   "options": {
