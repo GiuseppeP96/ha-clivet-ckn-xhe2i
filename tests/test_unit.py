@@ -414,3 +414,29 @@ async def test_a_missed_reply_is_read_again(hass: HomeAssistant, modbus: FakeMod
     modbus.missed_replies = 2  # twice in a row: the reading fails
     await entry.runtime_data.async_refresh()
     assert not entry.runtime_data.last_update_success
+
+
+async def test_write_applied_late_or_without_reply(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    """As in the field: the command works, but the unit is slow to show it or its reply is lost."""
+    entry = make_entry(hass, write_enabled=True)
+    await hass.config_entries.async_setup(entry.entry_id)
+    modbus.write_lag_reads = 2
+    await _call(hass, "climate", "set_temperature", CLIMATE, temperature=22)
+    assert hass.states.get(CLIMATE).attributes["temperature"] == 22
+    modbus.write_lag_reads = 0
+    modbus.lose_write_reply = True
+    await _call(hass, "climate", "set_hvac_mode", CLIMATE, hvac_mode="heat")
+    assert hass.states.get(CLIMATE).state == "heat"
+    assert len([c for c in modbus.calls if c == ("write", 0, 2)]) == 1  # never sent twice
+
+
+async def test_failed_write_shows_the_real_state(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    entry = make_entry(hass, write_enabled=True)
+    await hass.config_entries.async_setup(entry.entry_id)
+    modbus.ignore_writes = True
+    modbus.lose_write_reply = True
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "climate", "set_temperature", CLIMATE, temperature=22)
+    assert err.value.translation_key == "write_failed"  # no reply and not applied
+    await hass.async_block_till_done()
+    assert hass.states.get(CLIMATE).attributes["temperature"] == 24  # re-read, unchanged

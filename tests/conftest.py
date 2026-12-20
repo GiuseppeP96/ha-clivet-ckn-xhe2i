@@ -65,6 +65,9 @@ class FakeModbus:
         self.bad_addresses: set[int] = set()  # reads touching them are refused
         self.silent_addresses: set[int] = set()  # reads touching them get no reply
         self.missed_replies = 0  # the next reads get no reply, then the unit answers again
+        self.lose_write_reply = False  # a write is applied but its reply never arrives
+        self.write_lag_reads = 0  # a written value shows only after this many reads
+        self._pending: tuple[int, int, int] | None = None
         self._connected = False
         self.calls: list[tuple[str, int, int]] = []
         self.closed = 0
@@ -103,6 +106,13 @@ class FakeModbus:
             self.bad_addresses & set(range(address, address + count))
         ):
             return Response(error=True)
+        if self._pending is not None:
+            target, value, left = self._pending
+            if left <= 0:
+                self.memory[target] = value
+                self._pending = None
+            else:
+                self._pending = (target, value, left - 1)
         words = [self.memory.get(address + i, 0) for i in range(count)]
         return Response(words[:-1] if self.mode == "short" else words)
 
@@ -113,7 +123,12 @@ class FakeModbus:
         if self.refuse_writes:
             return Response(error=True)
         if not self.ignore_writes:
-            self.memory[address] = value
+            if self.write_lag_reads:
+                self._pending = (address, value, self.write_lag_reads)
+            else:
+                self.memory[address] = value
+        if self.lose_write_reply:
+            return None
         return Response([value])
 
 
@@ -122,6 +137,7 @@ def modbus() -> Generator[FakeModbus]:
     fake = FakeModbus()
     with (
         patch("custom_components.clivet_ckn_xhe2i.bus.RETRY_DELAY", 0),
+        patch("custom_components.clivet_ckn_xhe2i.coordinator.CONFIRM_DELAYS", (0, 0, 0, 0)),
         patch("custom_components.clivet_ckn_xhe2i.bus.AsyncModbusTcpClient", return_value=fake),
         patch("custom_components.clivet_ckn_xhe2i.bus.AsyncModbusSerialClient", return_value=fake),
     ):

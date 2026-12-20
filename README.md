@@ -109,7 +109,13 @@ L'entità clima porta il nome del dispositivo.
 | Setpoint portata d'aria (m³/h) | 3 | disabilitato |
 | Setpoint qualità dell'aria (ppm) | 6 | disabilitato |
 
-Ogni scrittura usa FC06 ed è confermata rileggendo il registro. Se l'unità rifiuta la scrittura compare un errore che ricorda di verificare `EnOnOff = 2` ed `EnMode = 2`; se non conferma il nuovo valore compare un errore dedicato. Con i comandi disabilitati l'entità clima resta visibile ma rifiuta i comandi.
+Ogni scrittura usa FC06 ed è confermata rileggendo il registro.
+
+- L'unità applica il comando poco dopo averlo ricevuto: la rilettura viene ripetuta per circa 3 secondi.
+- Dietro un gateway affollato la risposta alla scrittura può andare persa: in quel caso decide la rilettura, e la scrittura non viene mai rinviata.
+- Se l'unità rifiuta la scrittura compare un errore che ricorda di verificare `EnOnOff = 2` ed `EnMode = 2`. Se il valore non cambia compare «non confermato»; se in più l'unità non ha mai risposto, «scrittura non riuscita».
+- Dopo qualsiasi errore l'unità viene riletta, così le entità mostrano lo stato reale.
+- Con i comandi disabilitati l'entità clima resta visibile ma rifiuta i comandi.
 
 ### Componenti opzionali
 

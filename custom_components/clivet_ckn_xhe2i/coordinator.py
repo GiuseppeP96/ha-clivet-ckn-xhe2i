@@ -1,6 +1,7 @@
 """Coordinator: the control and status blocks every cycle, writes with read-back."""
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 import logging
 
@@ -42,6 +43,9 @@ type ClivetConfigEntry = ConfigEntry[ClivetCoordinator]
 BLOCKS = ((CONTROL_ADDRESS, CONTROL_COUNT), (STATUS_ADDRESS, STATUS_COUNT))
 # Registers per request once a whole block has been refused.
 CHUNK = 8
+# Seconds before each read-back of a write: the unit applies it a little later
+# than it acknowledges it (about 3 s in total).
+CONFIRM_DELAYS = (0.2, 0.5, 1.0, 1.5)
 # Readings after which what the unit refused is tried again (1 hour at 30 s).
 RELEARN_EVERY = 120
 
@@ -220,26 +224,51 @@ class ClivetCoordinator(DataUpdateCoordinator[dict[int, int]]):
     # --- writing -------------------------------------------------------------------
 
     async def async_write(self, register: int, value: int) -> None:
-        """Write one control register (0-6), confirm it by reading it back, publish it."""
+        """Write one control register (0-6), confirm it by reading it back, publish it.
+
+        Every control register holds an absolute value (mode, setpoint, on/off), so
+        checking it again is harmless. The unit applies a write a little later than
+        it acknowledges it, and behind a busy gateway the acknowledgement can be
+        lost: a missing reply is not an error by itself, the read-back decides. The
+        write is never sent twice. After any error the unit is read again, so the
+        entities show its real state.
+        """
         if not self.write_enabled:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="writes_disabled")
         placeholders = {"register": str(register)}
         try:
+            await self._async_write_confirmed(register, value, placeholders)
+        except HomeAssistantError:
+            await self.async_request_refresh()
+            raise
+
+    async def _async_write_confirmed(self, register: int, value: int, placeholders: dict[str, str]) -> None:
+        lost: BusError | None = None
+        try:
             await self.bus.write_register(self.slave, register, value)
-            readback = (await self.bus.read_registers(self.slave, register, 1))[0]
         except BusResponseError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="write_refused",
                 translation_placeholders={**placeholders, "error": str(err)},
             ) from err
         except BusError as err:
+            lost = err  # maybe applied: the read-back tells
+        for delay in CONFIRM_DELAYS:
+            await asyncio.sleep(delay)
+            try:
+                readback = (await self.bus.read_registers(self.slave, register, 1))[0]
+            except BusError as err:
+                lost = lost or err
+                continue
+            if readback == value:
+                self.async_set_updated_data({**self.data, register: readback})
+                return
+        if lost is not None:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="write_failed",
-                translation_placeholders={**placeholders, "error": str(err)},
-            ) from err
-        if readback != value:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="not_confirmed",
-                translation_placeholders=placeholders,
-            )
-        self.async_set_updated_data({**self.data, register: readback})
+                translation_placeholders={**placeholders, "error": str(lost)},
+            ) from lost
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="not_confirmed",
+            translation_placeholders=placeholders,
+        )
