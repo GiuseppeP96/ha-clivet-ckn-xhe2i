@@ -40,7 +40,7 @@ async def test_user_flow_tcp_with_errors_then_success(hass: HomeAssistant, modbu
     assert done["data"] == {**DEVICE, **TCP}
     assert done["result"].unique_id == "tcp:192.0.2.1:502:3"
     await hass.async_block_till_done()
-    assert ("read", 0, 7) in modbus.calls and ("read", 200, 37) in modbus.calls
+    assert ("read", 0, 7) in modbus.calls  # the test only needs the control block
     assert not [c for c in modbus.calls if c[0] == "write"]
 
 

@@ -25,10 +25,11 @@ async def async_get_config_entry_diagnostics(
         "write_enabled": coordinator.write_enabled,
         "last_update_success": coordinator.last_update_success,
         "consecutive_failures": coordinator.failures,
-        # Blocks the unit refused in one request, registers it refuses on their own,
-        # and the last Modbus exception it returned.
+        # Blocks the unit did not give in one request, registers it refuses or does not
+        # answer for on their own, and the last exception or missing reply.
         "split_blocks": sorted(coordinator.reader.split_blocks),
         "refused_registers": sorted(coordinator.reader.refused),
+        "silent_registers": sorted(coordinator.reader.silent),
         "last_refusal": coordinator.reader.last_refusal,
         # register number -> raw value, signed value and hex, for comparison with the display
         "registers": {

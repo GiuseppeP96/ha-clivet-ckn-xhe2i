@@ -347,3 +347,37 @@ async def test_refusals_are_relearned(hass: HomeAssistant, modbus: FakeModbus) -
     reader._readings = coordinator_module.RELEARN_EVERY - 1
     await entry.runtime_data.async_refresh()
     assert not reader.refused and not reader.split_blocks
+
+
+async def test_unit_silent_for_unimplemented_registers(hass: HomeAssistant, hass_client, modbus: FakeModbus) -> None:
+    """Like the field unit: whole status block refused, no reply at all from 216 on."""
+    modbus.max_count = 8
+    modbus.silent_addresses = set(range(216, 237))
+    entry = make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.LOADED
+    reader = entry.runtime_data.reader
+    assert reader.silent == set(range(216, 237)) and not reader.refused
+    assert hass.states.get("sensor.clivet_operating_mode").state == "cooling"
+    assert hass.states.get("sensor.clivet_compressor_a_current").state == "6"
+    assert hass.states.get("sensor.clivet_temperature_t1") is None
+    # Learned once: the next reading only asks for what the unit gives.
+    modbus.calls.clear()
+    await entry.runtime_data.async_refresh()
+    reads = [c for c in modbus.calls if c[0] == "read"]
+    assert not any(set(range(a, a + n)) & set(range(216, 237)) for _, a, n in reads)
+    # Kept even when refusals are relearned.
+    from custom_components.clivet_ckn_xhe2i import coordinator as coordinator_module
+
+    reader._readings = coordinator_module.RELEARN_EVERY - 1
+    await entry.runtime_data.async_refresh()
+    assert reader.silent == set(range(216, 237))
+    diag = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    assert diag["silent_registers"] == list(range(216, 237))
+
+
+async def test_offline_unit_is_not_learned(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    modbus.silent_addresses = set(range(0, 237))
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY

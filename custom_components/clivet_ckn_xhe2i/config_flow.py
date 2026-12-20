@@ -35,7 +35,7 @@ from .const import (
     TRANSPORT_SERIAL,
     TRANSPORTS,
 )
-from .coordinator import async_read_registers
+from .coordinator import async_test_unit
 from .modbus_line import line_key
 
 _LOGGER = logging.getLogger(__name__)
@@ -79,10 +79,10 @@ def _unique_id(data: Mapping[str, Any]) -> str:
 
 
 async def async_test_connection(data: Mapping[str, Any]) -> str | None:
-    """Read both register blocks once; return None on success or an error key. Nothing is written."""
+    """Read the control block once; return None on success or an error key. Nothing is written."""
     bus = ModbusBus.standalone(data)
     try:
-        await async_read_registers(bus, int(data[CONF_SLAVE]))
+        await async_test_unit(bus, int(data[CONF_SLAVE]))
     except BusResponseError as err:
         _LOGGER.warning("Unit at address %s refuses the CKN-XHE2i registers: %s", data[CONF_SLAVE], err)
         return "wrong_device"

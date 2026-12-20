@@ -63,6 +63,7 @@ class FakeModbus:
         self.ignore_writes = False
         self.max_count: int | None = None  # longer reads are refused
         self.bad_addresses: set[int] = set()  # reads touching them are refused
+        self.silent_addresses: set[int] = set()  # reads touching them get no reply
         self._connected = False
         self.calls: list[tuple[str, int, int]] = []
         self.closed = 0
@@ -92,6 +93,8 @@ class FakeModbus:
         self.calls.append(("read", address, count))
         if self.mode not in ("ok", "short"):
             return self._fail()
+        if self.silent_addresses & set(range(address, address + count)):
+            return None
         if (self.max_count is not None and count > self.max_count) or (
             self.bad_addresses & set(range(address, address + count))
         ):

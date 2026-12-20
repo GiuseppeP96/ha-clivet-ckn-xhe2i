@@ -119,7 +119,13 @@ Ogni scrittura usa FC06 ed è confermata rileggendo il registro. Se l'unità rif
 
 ### Registri rifiutati
 
-Alcune centraline rifiutano le letture lunghe o i registri che non gestiscono. Se l'unità rifiuta un blocco, l'integrazione lo rilegge a gruppi di 8 registri; se rifiuta un gruppo, legge i suoi registri uno per uno e salta quelli rifiutati, le cui entità restano non disponibili. Cosa viene rifiutato compare nel log e nella diagnostica (`split_blocks`, `refused_registers`, `last_refusal` con il codice di eccezione Modbus). Un rifiuto totale è considerato temporaneo, e i limiti appresi vengono riprovati circa ogni ora (ogni 120 letture).
+Alcune unità rifiutano le letture lunghe, oppure **non rispondono affatto** per i registri che non gestiscono. Se l'unità non restituisce un blocco, l'integrazione lo rilegge a gruppi di 8 registri; se non restituisce un gruppo, legge i suoi registri uno per uno e salta quelli mancanti, le cui entità non vengono create.
+
+- Una mancata risposta viene trattata così solo se l'unità ha già risposto nella stessa lettura; se non risponde alla prima richiesta, l'unità è considerata spenta o scollegata.
+- I registri **rifiutati** (eccezione Modbus) vengono riprovati circa ogni ora (ogni 120 letture); quelli **senza risposta** restano esclusi fino al successivo ricaricamento dell'integrazione, perché ognuno costa un timeout di 3 secondi.
+- La prima lettura dopo l'installazione può quindi richiedere fino a circa un minuto; le successive leggono solo i registri disponibili.
+- Il test di connessione del form legge soltanto i registri 0–6.
+- Log e diagnostica riportano cosa manca: `split_blocks`, `refused_registers`, `silent_registers` e `last_refusal`.
 
 ### Allarmi e riparazioni
 
