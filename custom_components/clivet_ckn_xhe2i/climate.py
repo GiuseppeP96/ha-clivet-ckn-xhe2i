@@ -1,9 +1,11 @@
-"""The unit as a climate entity: mode, setpoint, return temperature and humidity."""
+"""The unit as a climate entity: mode, setpoint, ECO preset, return temperature and humidity."""
 from __future__ import annotations
 
 from typing import Any
 
 from homeassistant.components.climate import (
+    PRESET_ECO,
+    PRESET_NONE,
     ClimateEntity,
     ClimateEntityFeature,
     HVACAction,
@@ -17,6 +19,7 @@ from .coordinator import ClivetConfigEntry, ClivetCoordinator
 from .entity import ClivetEntity
 from .protocol import (
     BITS,
+    REG_ECO,
     REG_MODE,
     REG_OPERATION_MODE,
     REG_SETPOINT,
@@ -46,7 +49,9 @@ async def async_setup_entry(
 class ClivetClimate(ClivetEntity, ClimateEntity):
     _attr_name = None  # the device name
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.COOL, HVACMode.HEAT]
-    _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
+    _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.PRESET_MODE
+    # ECO (register 5) as a preset; the ECO switch writes the same register.
+    _attr_preset_modes = [PRESET_NONE, PRESET_ECO]
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_min_temp, _attr_max_temp = SETPOINT_RANGE
     _attr_target_temperature_step = SETPOINTS["setpoint"].scale
@@ -95,6 +100,10 @@ class ClivetClimate(ClivetEntity, ClimateEntity):
         return SETPOINTS["setpoint"].read(self.coordinator.data)
 
     @property
+    def preset_mode(self) -> str | None:
+        return {0: PRESET_NONE, 1: PRESET_ECO}.get(self.coordinator.data.get(REG_ECO, -1))
+
+    @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"mode_setting": mode_name(self.coordinator.data.get(REG_MODE))}
 
@@ -105,3 +114,6 @@ class ClivetClimate(ClivetEntity, ClimateEntity):
         # Home Assistant already rejects values outside min_temp/max_temp.
         value = float(kwargs[ATTR_TEMPERATURE])
         await self.coordinator.async_write(REG_SETPOINT, round(value / SETPOINTS["setpoint"].scale))
+
+    async def async_set_preset_mode(self, preset_mode: str) -> None:
+        await self.coordinator.async_write(REG_ECO, int(preset_mode == PRESET_ECO))

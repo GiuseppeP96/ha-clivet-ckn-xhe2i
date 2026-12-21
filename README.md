@@ -65,6 +65,7 @@ L'entità clima porta il nome del dispositivo.
 |---|---|---|
 | Modo (off / raffrescamento / riscaldamento) | 0 | 8 = off, 1 = raffrescamento, 2 = riscaldamento. **Standby (0)** viene mostrato come «off», con l'attributo `mode_setting: standby` |
 | Setpoint | 1 | 16–28 °C |
+| Preset (nessuno / eco) | 5 | stesso registro dell'interruttore «Modalità ECO», che resta disponibile; anche via mirror MQTT |
 | Temperatura attuale | 217 (T1) | sonda di ripresa, da confermare |
 | Umidità attuale | 230 (URin) | solo con sonda di umidità di ripresa |
 | Azione | 204, 203 | off, sbrinamento, raffrescamento/riscaldamento (compressore, resistenza o bruciatore attivi), ventilazione, inattivo |

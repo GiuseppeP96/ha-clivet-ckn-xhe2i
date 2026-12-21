@@ -142,6 +142,15 @@ async def test_commands(hass: HomeAssistant, modbus: FakeModbus) -> None:
     assert hass.states.get(CLIMATE).state == "heat"
     await _call(hass, "climate", "set_hvac_mode", CLIMATE, hvac_mode="off")
     assert modbus.memory[0] == 8
+    # ECO as a preset of the climate entity, on the same register as the ECO switch.
+    assert hass.states.get(CLIMATE).attributes["preset_modes"] == ["none", "eco"]
+    await _call(hass, "climate", "set_preset_mode", CLIMATE, preset_mode="eco")
+    assert modbus.memory[5] == 1 and hass.states.get(CLIMATE).attributes["preset_mode"] == "eco"
+    await _call(hass, "climate", "set_preset_mode", CLIMATE, preset_mode="none")
+    assert modbus.memory[5] == 0 and hass.states.get(CLIMATE).attributes["preset_mode"] == "none"
+    modbus.memory[5] = 7  # unexpected value: no preset shown
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get(CLIMATE).attributes["preset_mode"] is None
     with pytest.raises(ServiceValidationError):
         await _call(hass, "climate", "set_temperature", CLIMATE, temperature=30)
 
