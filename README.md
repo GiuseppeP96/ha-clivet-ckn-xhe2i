@@ -76,15 +76,15 @@ L'entità clima porta il nome del dispositivo.
 |---|---|---|---|
 | Modo di funzionamento | 203 | — | off, standby, raffrescamento, riscaldamento |
 | Codice di allarme | 215 | — | codice del display (E2, P1…) o «OK»; attributo `description` dalla tabella del manuale |
-| Temperatura T1, Tc, T2, T3, T4, TP1, TP2, TF1, TF2, T2B, Tw | 217–227 | — | °C; −25…70 (TF: 0…140) |
+| Temperatura T1, Tc, T2, T3, T4, TP1, TP2, TF1, TF2, T2B, Tw | 217–227 | — | °C; −25…70 (TP1 e TP2: −25…150, perché in marcia superano i 70 °C del manuale; TF: 0…140). **Tc** è disabilitata di default: legge 0 se la sonda della tastiera non è abilitata |
 | Umidità di ripresa / esterna | 230 / 231 | — | % |
 | CO2 | 232 | — | ppm, 0…2000 |
 | Pressione Pfin / Pfout | 228 / 229 | — | Pa, 0…2000 |
-| Portata d'aria | 212 | — | m³/h |
+| Portata d'aria | 212 | disabilitato | m³/h; vale sempre 0 senza l'opzione portata costante |
 | Portata d'aria richiesta | 216 | diagnostica | m³/h |
 | Corrente e frequenza compressore A / B | 205–208 | diagnostica | A, Hz |
 | Passi valvola EXV | 209 | diagnostica | |
-| Velocità ventilatore esterno | 210 | diagnostica | rpm |
+| Velocità ventilatore esterno | 210 | diagnostica | % (sale con la frequenza del compressore, 75–85% in riscaldamento) |
 | Uscita ventilatore di mandata / espulsione, serranda, riscaldamento ausiliario, umidificatore | 211, 213, 214, 234, 235 | diagnostica | % |
 
 ### Sensori binari (registro 204)
@@ -124,7 +124,7 @@ Ogni scrittura usa FC06 ed è confermata rileggendo il registro.
 - I **sensori** dei componenti opzionali vengono creati solo quando l'unità riporta un valore valido per la prima volta, anche dopo l'installazione e senza ricaricare l'integrazione. Un valore fuori dall'intervallo valido (come quello di una sonda assente) rende il sensore non disponibile.
 - I **bit di stato** e i **setpoint** dei componenti opzionali esistono ma sono disabilitati: si abilitano da Impostazioni → Entità.
 - L'unità segnala un componente non installato con i valori **29999** (sonde di temperatura e umidità) e **32768** (pressioni e CO2): vengono sempre considerati «non disponibile».
-- Intervalli validi: quelli del manuale; dove il manuale non li indica (portata, correnti, frequenze, valvola, ventilatore esterno) sono limiti di plausibilità (20 000 m³/h, 100 A, 200 Hz, 5000 passi, 3000 rpm).
+- Intervalli validi: quelli del manuale; dove il manuale non li indica (portata, correnti, frequenze, valvola, ventilatore esterno) sono limiti di plausibilità (20 000 m³/h, 100 A, 200 Hz, 5000 passi, 100%).
 
 ### Registri rifiutati
 

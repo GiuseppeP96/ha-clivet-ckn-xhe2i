@@ -522,3 +522,15 @@ async def test_lost_write_is_sent_again(hass: HomeAssistant, modbus: FakeModbus)
     await _call(hass, "switch", "turn_off", "switch.clivet_eco_mode")
     assert modbus.memory[5] == 0
     assert len([c for c in modbus.calls if c == ("write", 5, 0)]) == 3
+
+
+async def test_discharge_above_70_tc_disabled_fan_percent(hass: HomeAssistant, modbus: FakeModbus) -> None:
+    modbus.memory[222], modbus.memory[218], modbus.memory[210] = 82, 0, 75
+    entry = make_entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.clivet_temperature_tp1").state == "82"  # beyond the 70 °C of the manual
+    registry = er.async_get(hass)
+    assert registry.async_get("sensor.clivet_temperature_tc").disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    fan = hass.states.get("sensor.clivet_outdoor_fan_speed")
+    assert fan.state == "75" and fan.attributes["unit_of_measurement"] == "%"

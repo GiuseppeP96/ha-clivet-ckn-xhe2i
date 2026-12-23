@@ -12,7 +12,6 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     PERCENTAGE,
-    REVOLUTIONS_PER_MINUTE,
     EntityCategory,
     UnitOfElectricCurrent,
     UnitOfFrequency,
@@ -50,9 +49,10 @@ class ValueDescription(SensorEntityDescription):
 
 
 def _describe(value: Value, unit: str | None, device_class: SensorDeviceClass | None = None, *,
-              diagnostic: bool = False, optional: bool = False, precision: int | None = 0) -> ValueDescription:
+              diagnostic: bool = False, optional: bool = False, precision: int | None = 0,
+              enabled: bool = True) -> ValueDescription:
     return ValueDescription(
-        key=value.key, value=value, optional=optional,
+        key=value.key, value=value, optional=optional, entity_registry_enabled_default=enabled,
         native_unit_of_measurement=unit, device_class=device_class,
         state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=precision,
         entity_category=EntityCategory.DIAGNOSTIC if diagnostic else None,
@@ -68,7 +68,9 @@ def _percent(key: str, address: int, **kwargs: Any) -> ValueDescription:
 # reach, so that the "no value" codes of absent components are not shown.
 DESCRIPTIONS: tuple[ValueDescription, ...] = (
     *(
-        _describe(value, UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, optional=True, precision=0)
+        # Tc is the keypad probe: it reads 0 when that probe is not enabled.
+        _describe(value, UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, optional=True, precision=0,
+                  enabled=value.key != "tc")
         for value in TEMPERATURES
     ),
     _describe(Value("humidity_return", 230, minimum=0, maximum=100), PERCENTAGE,
@@ -81,7 +83,8 @@ DESCRIPTIONS: tuple[ValueDescription, ...] = (
               SensorDeviceClass.PRESSURE, optional=True),
     _describe(Value("pressure_out", 229, minimum=0, maximum=2000), UnitOfPressure.PA,
               SensorDeviceClass.PRESSURE, optional=True),
-    _describe(Value("airflow", 212, minimum=0, maximum=20000), M3H, SensorDeviceClass.VOLUME_FLOW_RATE, optional=True),
+    _describe(Value("airflow", 212, minimum=0, maximum=20000), M3H, SensorDeviceClass.VOLUME_FLOW_RATE,
+              optional=True, enabled=False),  # 0 without the constant airflow option
     _describe(Value("airflow_target", 216, minimum=0, maximum=20000), M3H, SensorDeviceClass.VOLUME_FLOW_RATE,
               diagnostic=True, optional=True),
     _describe(Value("compressor_a_current", 205, minimum=0, maximum=100), UnitOfElectricCurrent.AMPERE,
@@ -93,7 +96,7 @@ DESCRIPTIONS: tuple[ValueDescription, ...] = (
     _describe(Value("compressor_b_frequency", 208, minimum=0, maximum=200), UnitOfFrequency.HERTZ,
               SensorDeviceClass.FREQUENCY, diagnostic=True, optional=True),
     _describe(Value("exv_steps", 209, minimum=0, maximum=5000), None, diagnostic=True),
-    _describe(Value("outdoor_fan_speed", 210, minimum=0, maximum=3000), REVOLUTIONS_PER_MINUTE, diagnostic=True),
+    _percent("outdoor_fan_speed", 210, diagnostic=True),
     _percent("supply_fan_output", 211, diagnostic=True),
     _percent("exhaust_fan_output", 213, diagnostic=True, optional=True),
     _percent("damper_output", 214, diagnostic=True),
