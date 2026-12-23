@@ -166,6 +166,7 @@ class Broker:
         self.clients: list[FakeMqttClient] = []
         self.refuse = False
         self.down = False
+        self.fail_publishes = 0  # acknowledgements that do not arrive in time
 
     @property
     def last(self) -> FakeMqttClient:
@@ -202,6 +203,9 @@ class FakeMqttClient:
                       timeout: float | None = None) -> None:
         if not self.open:
             raise aiomqtt.MqttError("not connected")
+        if self.broker.fail_publishes:
+            self.broker.fail_publishes -= 1
+            raise aiomqtt.MqttError("Operation timed out")
         self.broker.published.append((topic, payload, retain))
         if retain:
             if payload in (b"", ""):
